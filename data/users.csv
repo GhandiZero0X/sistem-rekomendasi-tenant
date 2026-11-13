@@ -6,3 +6,4 @@ id,username,password,status_approval,role
 5,putriegiha@gmail.com,$2b$12$HS5kgTHplIxVYoE48FNaXeK6SEXhknFLwkoXg89.t5jGBsk5cOHp6,0,admin
 6,testadmin@gmail.com,$2b$12$.wiUXjUmfr1NpRnrxZGo6Otslbf1Z1SZKmng9Ijie0R9C4bDD7ilm,0,admin
 7,muhamadghandinursetiawan@gmail.com,$2b$12$QcntBE4t4wckSAhtshR4beCo.AbOWyr0bD/yAMOw5MeHPTmZzA7AG,1,admin
+8,hgrphantom01@gmail.com,$2b$12$64s3XfOsIPIoQuK5LcPpIOqGP9FsCODqN5BchF5YnToRy6hybPwYy,1,superadmin

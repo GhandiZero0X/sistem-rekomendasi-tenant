@@ -1,89 +1,89 @@
-# 🏬 Sistem Rekomendasi Tenant Bandara
+# 🏬 Airport Tenant Recommendation System
 
-Proyek ini adalah implementasi **Sistem Rekomendasi Tenant di Bandara** menggunakan **Python, Flask, dan Machine Learning (Clustering + Content-Based Filtering)**. Sistem ini dirancang untuk membantu pengelola bandara dalam melakukan analisis tenant, pemberian rekomendasi otomatis, dan manajemen data tenant serta user secara efisien dan aman.
+This project is an implementation of an **Airport Tenant Recommendation System** built using **Python, Flask, and Machine Learning (Clustering + Content-Based Filtering)**. The system is designed to help airport management perform tenant analysis, provide automated recommendations, and manage tenant and user data efficiently and securely.
 
 ---
 
-## 🚀 Fitur Utama
+## 🚀 Key Features
 
-### 🧠 Machine Learning & Rekomendasi
-- **Preprocessing Otomatis**  
-  Dataset akan otomatis diperbarui dan diproses (encoding, scaling, feature extraction) saat terjadi perubahan data.
-- **Clustering Tenant**  
-  Menggunakan:
-  - **KMeans** untuk pengelompokan tenant populer & baru  
-  - Evaluasi menggunakan **Silhouette**, **Calinski-Harabasz**, dan **Davies-Bouldin**
+### 🧠 Machine Learning & Recommendations
+- **Automated Preprocessing**  
+  The dataset is automatically updated and processed (encoding, scaling, feature extraction) whenever data changes occur.
+- **Tenant Clustering**  
+  Utilizes:
+  - **KMeans** for grouping popular & new tenants  
+  - Evaluation using **Silhouette**, **Calinski-Harabasz**, and **Davies-Bouldin** scores
 - **Content-Based Filtering (CBF)**  
-  Rekomendasi tenant berdasarkan:
-  - Lokasi (Terminal 1, 2, dst)
-  - Jenis aktivitas (Makanan, Belanja, Layanan)
-  - Rentang harga
-- **Rekomendasi Dinamis**  
-  Menampilkan top-10 tenant populer yang dipilih berdasarkan **rating**, **jumlah review**, dan **bobot fitur**.
+  Tenant recommendations based on:
+  - Location (Terminal 1, 2, etc.)
+  - Activity type (Food, Shopping, Services)
+  - Price range
+- **Dynamic Recommendations**  
+  Displays the top-10 popular tenants selected based on **rating**, **number of reviews**, and **feature weights**.
 
 ---
 
-### 🔐 Autentikasi & Keamanan
-- **Login & Register Admin / Superadmin**  
-  Sistem autentikasi menggunakan **bcrypt** untuk hashing password dan **JWT token** untuk sesi login.
+### 🔐 Authentication & Security
+- **Admin / Superadmin Login & Registration**  
+  Authentication system utilizing **bcrypt** for password hashing and **JWT tokens** for login sessions.
 - **Approval System (Superadmin)**  
-  Superadmin dapat menyetujui akun admin sebelum aktif.
+  Superadmins can approve admin accounts before they become active.
 - **Rate Limiting**  
-  Membatasi login 5x per menit per IP menggunakan `flask-limiter`.
+  Limits login attempts to 5 times per minute per IP using `flask-limiter`.
 - **Session & Token Handling**  
-  Token disimpan di session dengan masa berlaku tertentu.
-- **Logout Aman**  
-  Menghapus session dan JWT dari browser.
+  Tokens are stored in sessions with a specified expiration time.
+- **Secure Logout**  
+  Clears sessions and JWTs from the browser.
 
 ---
 
-### 👥 Manajemen User
-CRUD lengkap untuk data user:
-- Tambah user satuan / batch  
-- Update data user  
-- Nonaktifkan user (soft delete)  
-- Download dataset user dalam format:
+### 👥 User Management
+Complete CRUD operations for user data:
+- Add single / batch users  
+- Update user data  
+- Deactivate users (soft delete)  
+- Download user datasets in the following formats:
   - `.csv`
   - `.xlsx`  
-- Hashing password otomatis dan status approval untuk kontrol akses.
+- Automatic password hashing and approval status for access control.
 
 ---
 
-### 🏪 Manajemen Tenant
-CRUD lengkap untuk data tenant:
-- Tambah tenant satuan / batch  
-- Update & hapus tenant  
-- Reindex ID setelah penghapusan otomatis  
-- Ekspor dataset tenant ke format:
-  - `.csv` (langsung dari browser)
+### 🏪 Tenant Management
+Complete CRUD operations for tenant data:
+- Add single / batch tenants  
+- Update & delete tenants  
+- Automatic ID reindexing after deletion  
+- Export tenant datasets to the following formats:
+  - `.csv` (directly from the browser)
   - `.xlsx` (Excel-friendly)
 
 ---
 
-### 📊 Dashboard Analitik
-Statistik dan metrik analisis untuk Superadmin & Admin:
-- Jumlah tenant & user  
-- Distribusi tenant berdasarkan **jenis usaha**, **terminal**, dan **rentang harga**  
-- Rata-rata rating & total review  
-- Status approval user dan peran (admin/superadmin)
+### 📊 Analytics Dashboard
+Statistics and analytical metrics for Superadmins & Admins:
+- Total number of tenants & users  
+- Tenant distribution based on **business type**, **terminal**, and **price range**  
+- Average rating & total reviews  
+- User approval status and roles (admin/superadmin)
 
 ---
 
-### 🧩 Fitur Teknis Tambahan
-- **File Watcher Otomatis**  
-  Memantau perubahan pada file dataset (`processed_tenant_data.csv`) dan otomatis menjalankan *preprocessing* ulang.
-- **Keamanan HTTP Headers**  
-  Implementasi `Flask-Talisman` untuk CSP, HSTS, dan keamanan cookie.
-- **Rate Limit Login Endpoint**  
-  Proteksi dari brute force login.
+### 🧩 Additional Technical Features
+- **Automated File Watcher**  
+  Monitors changes to the dataset file (`processed_tenant_data.csv`) and automatically re-runs *preprocessing*.
+- **HTTP Security Headers**  
+  Implements `Flask-Talisman` for CSP, HSTS, and cookie security.
+- **Login Endpoint Rate Limiting**  
+  Protection against brute-force login attacks.
 - **JWT-based Authentication Middleware**  
-  Mengamankan setiap route yang membutuhkan otorisasi.
-- **Lazy Loading Gambar**  
-  Optimasi tampilan agar efisien saat memuat banyak data tenant.
+  Secures every route requiring authorization.
+- **Image Lazy Loading**  
+  Display optimization for efficiency when loading large amounts of tenant data.
 
 ---
 
-## 📂 Struktur Direktori
+## 📂 Directory Structure
 
 ```bash
 sistem-rekomendasi-tenant/
@@ -135,23 +135,30 @@ sistem-rekomendasi-tenant/
 
 ---
 
-## ⚙️ Instalasi & Setup
-1. Clone repositori:
+## ⚙️ Installation & Setup
+
+1. Clone the repository:
    ```bash
    git clone https://github.com/GhandiZero0X/sistem-rekomendasi-tenant.git
-2. Install dependencies
+   ```
+2. Install dependencies:
    ```bash
    pip install -r requirements.txt
-3. Buat file .env
+   ```
+3. Create the `.env` file:
    ```bash
    cp .env.example .env
-4. Generate secret key
+   ```
+4. Generate secret keys:
    ```bash
    python services/keysecrets.py
-5. Masukkan secrect key kedalam env sesuai jenisnya
-6. Jalanakan prepocessing data:
+   ```
+5. Enter the generated secret keys into the `.env` file according to their respective types.
+6. Run data preprocessing:
    ```bash
    python services/preprocessing.py
-7. Jalankan aplikasi Flask:
+   ```
+7. Run the Flask application:
    ```bash
    python app.py
+   ```
