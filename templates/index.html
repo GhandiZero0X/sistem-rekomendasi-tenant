@@ -33,8 +33,8 @@
     <header>
         <nav class="navbar navbar-expand-lg jtr-navbar" aria-label="Navigasi utama">
             <div class="container">
-                <a class="navbar-brand d-flex align-items-center gap-2" href="{{ url_for('routes.home') }}">
-                    <img src="{{ url_for('static', filename='images/logo-navbar.png') }}" class="jtr-navbar-logo" alt="Logo InJourney Airports" width="144" height="36">
+                <a class="navbar-brand d-flex align-items-center py-1" href="{{ url_for('routes.home') }}">
+                    <img src="{{ url_for('static', filename='images/logo-navbar.png') }}" class="jtr-navbar-logo" alt="Logo InJourney Airports" width="110" height="36">
                 </a>
 
                 <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#publicNavbar"
@@ -67,19 +67,29 @@
         </nav>
     </header>
 
+    <!-- Page-Entry Logo Assembly Animation -->
+    <div id="loading-page" aria-hidden="true">
+        <div class="jtr-logo-assembly">
+            <img src="{{ url_for('static', filename='images/logo_bagian_1.png') }}" alt="" class="jtr-logo-part part-1" width="96" height="96">
+            <img src="{{ url_for('static', filename='images/logo_bagian_2.png') }}" alt="" class="jtr-logo-part part-2" width="96" height="96">
+            <img src="{{ url_for('static', filename='images/logo_bagian_3.png') }}" alt="" class="jtr-logo-part part-3" width="96" height="96">
+            <img src="{{ url_for('static', filename='images/logo_bagian_4.png') }}" alt="" class="jtr-logo-part part-4" width="96" height="96">
+        </div>
+        <div class="jtr-loading-brand">
+            <p class="jtr-loading-code">(JTR)</p>
+            <p class="jtr-loading-title">Juanda Tenant Rekomendasi</p>
+            <p class="jtr-loading-org">Injourney Airport</p>
+        </div>
+    </div>
+
     <main id="main-content">
         <!-- Hero Section -->
         <section id="beranda" class="jtr-hero">
             <div class="container">
                 <div class="text-center">
-                    <span class="jtr-hero-eyebrow">
-                        <i class="bi bi-airplane-engines" aria-hidden="true"></i>
-                        InJourney Airports &middot; Bandara Internasional Juanda
-                    </span>
-                    <h1 class="jtr-hero-title">Juanda Tenant Rekomendasi</h1>
-                    <p class="jtr-hero-subtitle">
-                        Panduan direktori restoran, gerai ritel, lounge, dan layanan di Terminal 1, Terminal 2, serta area Non Terminal Bandara Internasional Juanda.
-                    </p>
+                    <p class="jtr-hero-code mb-1">(JTR)</p>
+                    <h1 class="jtr-hero-title mb-2">Juanda Tenant Rekomendasi</h1>
+                    <p class="jtr-hero-org">Injourney Airport</p>
                 </div>
 
                 <!-- Top 10 Tenant Pilihan -->
@@ -453,6 +463,7 @@
     <script src="{{ url_for('static', filename='js/owl.carousel.min.js') }}"></script>
     <script src="{{ url_for('static', filename='js/custom.js') }}"></script>
     <script src="{{ url_for('static', filename='js/utils.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/loading.js') }}"></script>
     <script src="{{ url_for('static', filename='js/modal.js') }}"></script>
     <script src="{{ url_for('static', filename='js/rekomendasi.js') }}"></script>
 </body>
