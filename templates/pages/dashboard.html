@@ -7,8 +7,12 @@
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
   <div>
     <h1 class="h4 mb-1">Dashboard Operasional</h1>
-    <p class="text-secondary small mb-0">Ringkasan direktori tenant dan status akun pengelola Bandara Internasional Juanda.</p>
+    <p class="text-secondary small mb-0">Ringkasan direktori tenant, analitik komersial, dan performa model rekomendasi Bandara Internasional Juanda.</p>
   </div>
+  <button type="button" id="refreshAnalyticsBtn" class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1">
+    <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+    <span>Segarkan Analitik</span>
+  </button>
 </div>
 
 <!-- KPI Cards — White Surface + WCAG AA >= 4.5:1 -->
@@ -59,6 +63,141 @@
         <p class="jtr-kpi-label">Total Superadmin</p>
       </div>
     </div>
+  </div>
+</div>
+
+<!-- ===================== ANALITIK KOMERSIAL (LOKAL SVG/CSS) ===================== -->
+<div class="row g-3 mb-4">
+  <div class="col-lg-4">
+    <section class="jtr-panel h-100" aria-labelledby="headingChartTerminal">
+      <div class="jtr-panel-header">
+        <div>
+          <h2 id="headingChartTerminal" class="h6 mb-0">Distribusi Tenant per Terminal</h2>
+          <p class="text-secondary small mb-0">Sebaran T1, T2, Non-T1, dan Non-T2.</p>
+        </div>
+      </div>
+      <div class="jtr-panel-body" id="chartTerminalDist"></div>
+    </section>
+  </div>
+
+  <div class="col-lg-4">
+    <section class="jtr-panel h-100" aria-labelledby="headingChartCategory">
+      <div class="jtr-panel-header">
+        <div>
+          <h2 id="headingChartCategory" class="h6 mb-0">Komposisi Jenis Usaha</h2>
+          <p class="text-secondary small mb-0">Proporsi Makanan, Belanja, dan Service.</p>
+        </div>
+      </div>
+      <div class="jtr-panel-body" id="chartCategoryDonut"></div>
+    </section>
+  </div>
+
+  <div class="col-lg-4">
+    <section class="jtr-panel h-100" aria-labelledby="headingChartTrends">
+      <div class="jtr-panel-header">
+        <div>
+          <h2 id="headingChartTrends" class="h6 mb-0">Tren Kategori Pencarian</h2>
+          <p class="text-secondary small mb-0">Minat kategori terbanyak dari penumpang.</p>
+        </div>
+      </div>
+      <div class="jtr-panel-body" id="chartSearchTrends"></div>
+    </section>
+  </div>
+</div>
+
+<!-- ===================== TREN DEMAND & EVALUASI KMEANS ===================== -->
+<div class="row g-3 mb-4">
+  <div class="col-xl-7">
+    <section class="jtr-panel h-100" aria-labelledby="headingSearchDemand">
+      <div class="jtr-panel-header">
+        <div>
+          <h2 id="headingSearchDemand" class="h5 mb-0">Tren Pencarian Penumpang (Top 5)</h2>
+          <p class="text-secondary small mb-0">Kombinasi filter terbanyak dan indikator kebutuhan tenant yang belum terpenuhi.</p>
+        </div>
+        <span id="searchDemandSummaryBadge" class="jtr-pill-muted">Memuat ringkasan...</span>
+      </div>
+      <div class="jtr-panel-body">
+        <div class="table-responsive">
+          <table class="table jtr-table jtr-table-compact text-nowrap align-middle mb-0">
+            <thead>
+              <tr>
+                <th scope="col" class="text-center">#</th>
+                <th scope="col">Lokasi</th>
+                <th scope="col">Aktivitas</th>
+                <th scope="col">Harga</th>
+                <th scope="col" class="text-end">Cari</th>
+                <th scope="col" class="text-end">Relaxed</th>
+              </tr>
+            </thead>
+            <tbody id="searchDemandTableBody"></tbody>
+          </table>
+        </div>
+        <p class="text-secondary small mt-3 mb-0">
+          Catatan: Nilai <strong>Relaxed</strong> tinggi menandakan kriteria harga yang dicari penumpang belum tersedia pada kombinasi lokasi dan kategori tersebut.
+        </p>
+      </div>
+    </section>
+  </div>
+
+  <div class="col-xl-5">
+    <section class="jtr-panel h-100" aria-labelledby="headingKmeansEval">
+      <div class="jtr-panel-header">
+        <div>
+          <h2 id="headingKmeansEval" class="h5 mb-0">Performa Model Rekomendasi (KMeans)</h2>
+          <p class="text-secondary small mb-0">Kualitas segmentasi tenant Populer vs Baru secara real-time.</p>
+        </div>
+        <span id="kmeansQualityBadge" class="jtr-pill-ok">Optimal</span>
+      </div>
+      <div class="jtr-panel-body d-flex flex-column justify-content-between gap-3">
+        {% set mm = analytics.get('model_metrics', {}) %}
+        <div class="row g-2">
+          <div class="col-sm-6">
+            <div class="jtr-metric-box">
+              <span class="jtr-metric-title">Silhouette Score</span>
+              <span class="jtr-metric-val" id="kmeansSilhouette">
+                {{ mm.get('silhouette_score') if mm.get('silhouette_score') is not none else '-' }}
+              </span>
+              <span class="jtr-metric-hint">Rentang -1 s/d +1. Nilai &ge; 0.5 menandakan batas kelompok sangat jelas.</span>
+            </div>
+          </div>
+
+          <div class="col-sm-6">
+            <div class="jtr-metric-box">
+              <span class="jtr-metric-title">Calinski-Harabasz</span>
+              <span class="jtr-metric-val" id="kmeansCH">
+                {{ mm.get('calinski_harabasz_score') if mm.get('calinski_harabasz_score') is not none else '-' }}
+              </span>
+              <span class="jtr-metric-hint">Semakin tinggi skornya, semakin padat dan terpisah segmentasi cluster.</span>
+            </div>
+          </div>
+
+          <div class="col-sm-6">
+            <div class="jtr-metric-box">
+              <span class="jtr-metric-title">Davies-Bouldin</span>
+              <span class="jtr-metric-val" id="kmeansDB">
+                {{ mm.get('davies_bouldin_score') if mm.get('davies_bouldin_score') is not none else '-' }}
+              </span>
+              <span class="jtr-metric-hint">Semakin rendah (mendekati 0), semakin minim tumpang-tindih antar cluster.</span>
+            </div>
+          </div>
+
+          <div class="col-sm-6">
+            <div class="jtr-metric-box">
+              <span class="jtr-metric-title">Distribusi Cluster</span>
+              <span class="jtr-metric-val" id="kmeansClusterDist">
+                {{ mm.get('popular_count', 0) }} / {{ mm.get('new_count', 0) }}
+              </span>
+              <span class="jtr-metric-hint">Tenant Populer vs Baru (berdasarkan rata-rata ulasan &amp; rating).</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-2 border-top small text-secondary">
+          <span>Terakhir Model Di-reload</span>
+          <span class="fw-semibold text-dark tabular-nums" id="kmeansLastReload">{{ mm.get('last_reloaded_at', '-') }}</span>
+        </div>
+      </div>
+    </section>
   </div>
 </div>
 
@@ -138,6 +277,8 @@
 {% endblock %}
 
 {% block scripts %}
+<script type="application/json" id="jtr-dashboard-analytics">{{ analytics | tojson }}</script>
+<script src="{{ url_for('static', filename='js/admin-charts.js') }}"></script>
 <script>
 document.addEventListener("DOMContentLoaded", function() {
   const tenants = {{ tenant_recommendasi | tojson }};

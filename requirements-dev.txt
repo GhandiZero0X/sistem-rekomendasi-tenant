@@ -1,0 +1,2 @@
+# Development & Automated Testing Dependencies
+pytest==8.4.2

@@ -1,4 +1,5 @@
 # controllers/algoritmaController.py
+from datetime import datetime, timedelta, timezone
 import os
 import re
 import sys
@@ -72,7 +73,13 @@ class RecommenderEngine:
         self.weighted_features = np.empty((0, 0), dtype=float)
         self.cosine_sim = np.empty((0, 0), dtype=float)
         self.cluster_cache = self._empty_cluster_result()
+        self.last_reloaded_at = None
         self.reload(force_preprocess=False)
+
+    @staticmethod
+    def _format_timestamp_now() -> str:
+        wib = timezone(timedelta(hours=7))
+        return datetime.now(wib).strftime("%d %b %Y %H:%M:%S WIB")
 
     @staticmethod
     def _empty_cluster_result():
@@ -106,6 +113,7 @@ class RecommenderEngine:
                 self.weighted_features = np.empty((0, 0), dtype=float)
                 self.cosine_sim = np.empty((0, 0), dtype=float)
                 self.cluster_cache = self._empty_cluster_result()
+                self.last_reloaded_at = self._format_timestamp_now()
                 return
 
             df = df.copy().reset_index(drop=True)
@@ -148,9 +156,9 @@ class RecommenderEngine:
                     df["rentang_harga"].fillna("non_applicable").astype(str).str.strip()
                 )
                 df["id"] = pd.to_numeric(df["id"], errors="coerce").fillna(0).astype(int)
-                content_features = np.load(os.path.join(DATA_DIR, "content_features.npy"))
-                encoder = joblib.load(os.path.join(DATA_DIR, "encoder.pkl"))
-                scaler = joblib.load(os.path.join(DATA_DIR, "scaler.pkl"))
+                content_features = np.load(os.path.join(data_dir, "content_features.npy"))
+                encoder = joblib.load(os.path.join(data_dir, "encoder.pkl"))
+                scaler = joblib.load(os.path.join(data_dir, "scaler.pkl"))
 
             feature_weights = []
             for i, cats in enumerate(encoder.categories_):
@@ -180,6 +188,7 @@ class RecommenderEngine:
             self.weighted_features = weighted_features
             self.cosine_sim = cosine_sim
             self.cluster_cache = self._compute_clustering()
+            self.last_reloaded_at = self._format_timestamp_now()
 
     def _compute_clustering(self):
         """
@@ -609,6 +618,28 @@ class RecommenderEngine:
             ]
             return result_df.to_dict(orient="records")
 
+    def get_model_metrics(self) -> dict:
+        """Kembalikan metrik evaluasi KMeans dan status reload model secara thread-safe."""
+        with self._lock:
+            cache = self.cluster_cache
+            eval_dict = cache.get("kmeans_eval") or {}
+            popular_df = cache.get("clusters", {}).get("popular")
+            new_df = cache.get("clusters", {}).get("new")
+
+            sil = eval_dict.get("Silhouette")
+            ch = eval_dict.get("Calinski-Harabasz")
+            db = eval_dict.get("Davies-Bouldin")
+
+            return {
+                "silhouette_score": round(float(sil), 4) if sil is not None else None,
+                "calinski_harabasz_score": round(float(ch), 2) if ch is not None else None,
+                "davies_bouldin_score": round(float(db), 4) if db is not None else None,
+                "popular_count": int(len(popular_df)) if popular_df is not None else 0,
+                "new_count": int(len(new_df)) if new_df is not None else 0,
+                "total_tenants": int(len(self.df)),
+                "last_reloaded_at": self.last_reloaded_at or "-",
+            }
+
 
 # Singleton engine yang thread-safe
 engine = RecommenderEngine()
@@ -642,3 +673,7 @@ def run_clustering():
 
 def get_top_recommendation(top_n: int = 10):
     return engine.get_top_recommendation(top_n=top_n)
+
+
+def get_model_metrics() -> dict:
+    return engine.get_model_metrics()

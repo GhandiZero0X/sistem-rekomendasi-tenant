@@ -21,6 +21,7 @@ from controllers.algoritmaController import (
 from controllers.authController import approve_user, login, register
 from controllers.dashboardController import (
     get_admin_dashboard,
+    get_dashboard_analytics,
     get_superadmin_dashboard,
 )
 from controllers.datasetController import (
@@ -49,6 +50,7 @@ from extensions import limiter
 from middlewares.auth_middleware import role_required, token_required
 from utils.config import get_upload_dir
 from utils.i18n import get_translations, normalize_lang
+from utils.search_logger import log_search_event
 from utils.upload_utils import save_validated_image
 
 routes = Blueprint("routes", __name__)
@@ -166,6 +168,7 @@ def dashboard():
 
     total_users = all_users if is_superadmin else []
     tenant_recommendasi = get_top_recommendation(top_n=30)
+    analytics = get_dashboard_analytics(is_superadmin=is_superadmin)
 
     return render_template(
         "pages/dashboard.html",
@@ -176,6 +179,7 @@ def dashboard():
         total_pending_users=total_pending_users,
         total_superadmins=total_superadmins,
         tenant_recommendasi=tenant_recommendasi.to_dict(orient="records"),
+        analytics=analytics,
     )
 
 
@@ -606,6 +610,21 @@ def recommend():
         )
     if isinstance(hasil, str):
         return jsonify({"error": hasil}), 400
+
+    # Catat tren pencarian penumpang apabila endpoint dipanggil dengan filter pengguna
+    if isinstance(hasil, dict) and (lokasi or aktivitas or harga):
+        applied = hasil.get("applied_filters") or {}
+        try:
+            log_search_event(
+                lokasi=applied.get("lokasi") or lokasi,
+                aktivitas=applied.get("aktivitas") or aktivitas,
+                rentang_harga=applied.get("harga") or harga,
+                result_count=int(hasil.get("total", 0)),
+                relaxed_filter=bool(hasil.get("relaxed_filter", False)),
+            )
+        except Exception:
+            pass
+
     return jsonify(hasil), 200
 
 

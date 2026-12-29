@@ -35,6 +35,10 @@ def get_users_path() -> str:
     return os.path.join(get_data_dir(), "users.csv")
 
 
+def get_search_logs_path() -> str:
+    return os.path.join(get_data_dir(), "search_logs.csv")
+
+
 def validate_required_secrets() -> tuple[str, str]:
     """Validasi fail-fast secret key saat startup aplikasi."""
     flask_secret = (os.getenv("FLASK_SECRET_KEY") or "").strip()
