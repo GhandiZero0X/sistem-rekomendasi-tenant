@@ -2,37 +2,48 @@
 import os
 import pandas as pd
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DATA_DIR = os.path.join(BASE_DIR, "../data")
-USER_DATA_FILE = os.path.join(DATA_DIR, "users.csv")
-TENANT_DATA_FILE = os.path.join(DATA_DIR, "tenant_preprocessed.csv")
+from utils.config import get_preprocessed_tenant_path, get_users_path
 
-# Get analytics untuk superadmin (tenant dan users)
-def get_superadmin_dashboard():
-    result = {}
 
-    # --- Tenant Analytics ---
-    if os.path.exists(TENANT_DATA_FILE):
-        tenants = pd.read_csv(TENANT_DATA_FILE)
-        result["tenant"] = {
-            "total_tenants": len(tenants),
-            "by_jenis_usaha": tenants["jenis_usaha"].value_counts().to_dict(),
-            "by_terminal": tenants["lokasi"].value_counts().to_dict(),
-            "by_rentang_harga": tenants["rentang_harga"].value_counts().to_dict(),
-            "avg_rating": round(tenants["rating"].mean(), 2),
-            "total_review": int(tenants["total_review"].sum())
+def _get_tenant_analytics() -> dict:
+    """Helper terpusat untuk statistik tenant pada dashboard admin & superadmin."""
+    tenant_file = get_preprocessed_tenant_path()
+    if not os.path.exists(tenant_file):
+        return {"error": "Tenant dataset not found"}
+
+    tenants = pd.read_csv(tenant_file)
+    if tenants.empty:
+        return {
+            "total_tenants": 0,
+            "by_jenis_usaha": {},
+            "by_terminal": {},
+            "by_rentang_harga": {},
+            "avg_rating": 0.0,
+            "total_review": 0,
         }
-    else:
-        result["tenant"] = {"error": "Tenant dataset not found"}
 
-    # --- User Analytics ---
-    if os.path.exists(USER_DATA_FILE):
-        users = pd.read_csv(USER_DATA_FILE)
+    return {
+        "total_tenants": int(len(tenants)),
+        "by_jenis_usaha": tenants["jenis_usaha"].value_counts().to_dict(),
+        "by_terminal": tenants["lokasi"].value_counts().to_dict(),
+        "by_rentang_harga": tenants["rentang_harga"].value_counts().to_dict(),
+        "avg_rating": round(float(tenants["rating"].mean()), 2),
+        "total_review": int(tenants["total_review"].sum()),
+    }
+
+
+def get_superadmin_dashboard() -> dict:
+    """Get analytics untuk superadmin (tenant dan users)."""
+    result = {"tenant": _get_tenant_analytics()}
+
+    user_file = get_users_path()
+    if os.path.exists(user_file):
+        users = pd.read_csv(user_file)
         result["user"] = {
-            "total_users": len(users),
+            "total_users": int(len(users)),
             "approved": int((users["status_approval"] == 1).sum()),
             "pending": int((users["status_approval"] == 0).sum()),
-            "by_role": users["role"].value_counts().to_dict()
+            "by_role": users["role"].value_counts().to_dict(),
         }
     else:
         result["user"] = {"error": "User dataset not found"}
@@ -40,21 +51,6 @@ def get_superadmin_dashboard():
     return result
 
 
-# Get analytics untuk admin (tenant only)
-def get_admin_dashboard():
-    result = {}
-
-    if os.path.exists(TENANT_DATA_FILE):
-        tenants = pd.read_csv(TENANT_DATA_FILE)
-        result["tenant"] = {
-            "total_tenants": len(tenants),
-            "by_jenis_usaha": tenants["jenis_usaha"].value_counts().to_dict(),
-            "by_terminal": tenants["lokasi"].value_counts().to_dict(),
-            "by_rentang_harga": tenants["rentang_harga"].value_counts().to_dict(),
-            "avg_rating": round(tenants["rating"].mean(), 2),
-            "total_review": int(tenants["total_review"].sum())
-        }
-    else:
-        result["tenant"] = {"error": "Tenant dataset not found"}
-
-    return result
+def get_admin_dashboard() -> dict:
+    """Get analytics untuk admin (tenant only)."""
+    return {"tenant": _get_tenant_analytics()}

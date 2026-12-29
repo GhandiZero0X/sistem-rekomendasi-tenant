@@ -1,65 +1,97 @@
-{% extends "layout/baseEditAddAdmin.html" %} 
+{% extends "layout/baseEditAddAdmin.html" %}
 
-{% block title %}- Edit User{% endblock %}
+{% block title %}- Ubah Pengguna{% endblock %}
 
 {% block content %}
-<div class="card-body">
-  <div class="d-flex align-items-center justify-content-between mb-5">
-    <h5 class="card-title fw-semibold mb-0 d-flex align-items-center">
-      <a href="{{ url_for('routes.user_dashboard') }}" class="me-4">
-        <i class="bi bi-arrow-left-circle fs-5"></i>
-      </a>
-      Form Edit User
-    </h5>
+<div class="jtr-panel-header">
+  <div class="d-flex align-items-center gap-3">
+    <a href="{{ url_for('routes.user_dashboard') }}" class="btn btn-outline-secondary btn-sm" aria-label="Kembali ke Data Pengguna">
+      <i class="bi bi-arrow-left" aria-hidden="true"></i>
+    </a>
+    <div>
+      <h1 class="h5 mb-0">Ubah Pengguna <span class="tabular-nums">#{{ user.id }}</span></h1>
+      <p class="text-secondary small mb-0">Perbarui kredensial, peran, atau status persetujuan akun.</p>
+    </div>
   </div>
+</div>
 
-  <div class="card-body pt-0">
-    <form action="{{ url_for('routes.editUser') }}?id={{ user.id }}" method="POST" enctype="multipart/form-data">
-      <div class="mb-4">
-        <label for="exampleInputEmail1" class="form-label">Username</label>
-        <input
-          type="email"
-          name="username"
-          class="form-control"
-          id="exampleInputEmail1"
-          value="{{ user.username }}"
-          required
-        />
-      </div>
+<div class="jtr-panel-body">
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      {% for category, message in messages %}
+        <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+          {{ message }}
+          <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup notifikasi"></button>
+        </div>
+      {% endfor %}
+    {% endif %}
+  {% endwith %}
 
-      <div class="mb-4">
-        <label for="exampleInputPassword1" class="form-label">Password</label>
-        <input
-          type="password"
-          name="password"
-          class="form-control"
-          id="exampleInputPassword1"
-        />
-      </div>
+  <form action="{{ url_for('routes.editUser') }}?id={{ user.id }}" method="POST" enctype="multipart/form-data">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
 
-      <div class="mb-4">
-        <label for="statusApproval" class="form-label">Status Approval</label>
-        <select class="form-select" id="statusApproval" name="statusApproval" >
-          <option value="" selected disabled>Pilih Status</option>
-          <option value="disetujui" {% if user.status_approval == 1 %}selected{% endif %}>Approved</option>
-          <option value="menunggu" {% if user.status_approval == 0 %}selected{% endif %}>Pending</option>
+    <div class="mb-3">
+      <label for="usernameInput" class="form-label fw-semibold">Username / Email</label>
+      <input
+        type="email"
+        name="username"
+        class="form-control"
+        id="usernameInput"
+        value="{{ user.username }}"
+        required
+      />
+    </div>
+
+    <div class="mb-3">
+      <label for="passwordInput" class="form-label fw-semibold">Kata Sandi Baru</label>
+      <input
+        type="password"
+        name="password"
+        class="form-control"
+        id="passwordInput"
+        placeholder="Kosongkan jika tidak ingin mengubah"
+        minlength="8"
+      />
+      <div class="form-text">Biarkan kosong jika tidak ingin mengganti kata sandi (minimal 8 karakter).</div>
+    </div>
+
+    <div class="row g-3 mb-4">
+      <div class="col-md-6">
+        <label for="statusApproval" class="form-label fw-semibold">Status Persetujuan</label>
+        <select class="form-select" id="statusApproval" name="statusApproval">
+          <option value="" disabled>Pilih status</option>
+          <option value="disetujui" {% if user.status_approval == 1 %}selected{% endif %}>Disetujui</option>
+          <option value="menunggu" {% if user.status_approval == 0 %}selected{% endif %}>Menunggu</option>
         </select>
       </div>
 
-      <div class="mb-5">
-        <label for="roleUser" class="form-label">Role</label>
+      <div class="col-md-6">
+        <label for="roleUser" class="form-label fw-semibold">Peran</label>
         <select class="form-select" id="roleUser" name="roleUser">
-          <option value="" selected disabled>Pilih Role</option>
+          <option value="" disabled>Pilih peran</option>
           <option value="superadmin" {% if user.role == 'superadmin' %}selected{% endif %}>Superadmin</option>
           <option value="admin" {% if user.role == 'admin' %}selected{% endif %}>Admin</option>
         </select>
       </div>
+    </div>
 
-      <!-- Tombol Submit -->
-      <button type="submit" class="btn btn-primary w-100 py-2 mt-4 fw-semibold">
-        <i class="bi bi-save me-1"></i> Simpan Perubahan
+    <div class="d-flex justify-content-end gap-2 mt-4">
+      <a href="{{ url_for('routes.user_dashboard') }}" class="btn btn-outline-secondary px-4">Batal</a>
+      <button type="submit" class="btn btn-primary px-4">
+        <i class="bi bi-save me-1" aria-hidden="true"></i> Simpan Perubahan
       </button>
-    </form>
-  </div>
+    </div>
+  </form>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.querySelector("form[method='POST']")?.addEventListener("submit", function(e) {
+    const btn = e.target.querySelector("button[type='submit']");
+    if (btn && typeof window.setButtonLoading === "function") {
+      window.setButtonLoading(btn, true, "Menyimpan...");
+    }
+  });
+</script>
 {% endblock %}

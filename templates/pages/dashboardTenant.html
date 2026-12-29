@@ -1,308 +1,478 @@
-{% extends "layout/baseAdmin.html" %} {% block title %}- Dashboard Tenant{%
-endblock %} {% block content %}
-<div class="col-lg-12">
-  <div class="card">
-    <div class="card-body">
-      <div
-        class="d-flex flex-wrap justify-content-between align-items-center mb-3"
+{% extends "layout/baseAdmin.html" %}
+{% block title %}- Data Tenant{% endblock %}
+
+{% block content %}
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+    {% for category, message in messages %}
+      <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+        {{ message }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup notifikasi"></button>
+      </div>
+    {% endfor %}
+  {% endif %}
+{% endwith %}
+
+<section class="jtr-panel" aria-labelledby="headingTenantList">
+  <div class="jtr-panel-header">
+    <div>
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <h1 id="headingTenantList" class="h4 mb-0">Data Tenant</h1>
+        <span id="tenantResultCount" class="jtr-badge-navy tabular-nums">{{ tenants|length }} tenant</span>
+      </div>
+      <p class="text-secondary small mb-0 mt-1">Kelola direktori tenant yang digunakan pada mesin rekomendasi.</p>
+    </div>
+
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <a
+        href="{{ url_for('routes.addTenant') }}"
+        class="btn btn-primary btn-sm d-inline-flex align-items-center gap-1"
       >
-        <h5 class="card-title mb-2 mb-sm-0">Data Tenant</h5>
-        <div class="d-flex align-items-center gap-2">
-          <a
-            href="{{ url_for('routes.addTenant') }}"
-            class="btn btn-primary btn-sm fw-semibold d-flex align-items-center"
-          >
-            <i class="bi bi-person-plus me-1"></i> Tambah Tenant
-          </a>
-          <button
-            id="deleteBatchBtn"
-            class="btn btn-danger btn-sm fw-semibold d-flex align-items-center"
-          >
-            <i class="bi bi-trash3 me-1"></i> Hapus Batch Tenant
-          </button>
+        <i class="bi bi-plus-circle" aria-hidden="true"></i> Tambah Tenant
+      </a>
+      <button
+        type="button"
+        id="deleteBatchBtn"
+        class="btn btn-danger btn-sm d-inline-flex align-items-center gap-1"
+      >
+        <i class="bi bi-trash3" aria-hidden="true"></i> Hapus Terpilih
+      </button>
 
-          <!-- 🔽 Tombol Ekspor Data -->
-          <div class="dropdown">
-            <button
-              class="btn btn-success btn-sm dropdown-toggle fw-semibold d-flex align-items-center"
-              type="button"
-              data-bs-toggle="dropdown"
-              aria-expanded="false"
-            >
-              <i class="bi bi-download me-1"></i> Ekspor Data
-            </button>
-            <ul class="dropdown-menu dropdown-menu-end shadow-sm">
-              <li>
-                <a class="dropdown-item" href="{{ url_for('routes.download_csv') }}">
-                  <i class="bi bi-file-earmark-spreadsheet me-2 text-success"></i>
-                  Ekspor ke CSV
-                </a>
-              </li>
-              <!--- <li>
-                <a class="dropdown-item" href="{{ url_for('routes.download_excel') }}">
-                  <i class="bi bi-file-earmark-excel me-2 text-primary"></i>
-                  Ekspor ke Excel
-                </a>
-              </li> -->
-              <!-- NEW: convert CSV -> Excel on-the-fly -->
-              <li>
-                <a class="dropdown-item" href="#" id="convertCsvClient">
-                  <i class="bi bi-file-earmark-excel me-2 text-primary"></i>
-                  Ekspor ke Excel
-                </a>
-              </li>
-            </ul>
-          </div>
-        </div>
-      </div>
-
-      <div class="table-responsive">
-        <table class="table text-nowrap align-middle mb-0" id="tenantTable">
-          <thead>
-            <tr class="border-2 border-bottom border-primary border-0">
-              <th class="text-center">
-                <input type="checkbox" id="selectAll" />
-              </th>
-              <th class="text-center">ID</th>
-              <th class="text-center">Nama Brand</th>
-              <th class="text-center">Jenis Usaha</th>
-              <th class="text-center">Lokasi</th>
-              <th class="text-center">Rating</th>
-              <th class="text-center">Total Review</th>
-              <th class="text-center">Rentang Harga</th>
-              <th class="text-center">Gambar</th>
-              <th class="text-center">Aksi</th>
-            </tr>
-          </thead>
-          <tbody id="tenantTableBody" class="table-group-divider"></tbody>
-        </table>
-      </div>
-
-      <!-- Pagination -->
-      <div class="pagination-wrapper mt-4 d-flex justify-content-end">
-        <nav aria-label="Page navigation">
-          <ul
-            class="pagination mb-0 border border-primary rounded-pill px-2"
-            id="pagination"
-          ></ul>
-        </nav>
+      <div class="dropdown">
+        <button
+          class="btn btn-outline-primary btn-sm dropdown-toggle d-inline-flex align-items-center gap-1"
+          type="button"
+          data-bs-toggle="dropdown"
+          aria-expanded="false"
+        >
+          <i class="bi bi-download" aria-hidden="true"></i> Ekspor Data
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+          <li>
+            <a class="dropdown-item" href="{{ url_for('routes.api_export_tenants_csv') }}">
+              <i class="bi bi-filetype-csv me-2 text-success" aria-hidden="true"></i>
+              Ekspor ke CSV
+            </a>
+          </li>
+          <li>
+            <a class="dropdown-item" href="{{ url_for('routes.api_export_tenants_excel') }}">
+              <i class="bi bi-file-earmark-excel me-2 text-primary" aria-hidden="true"></i>
+              Ekspor ke Excel (.xlsx)
+            </a>
+          </li>
+        </ul>
       </div>
     </div>
   </div>
-</div>
-{% endblock %} {% block scripts %}
-<script>
-  document.addEventListener("DOMContentLoaded", function() {
-    // ====== DATA SOURCE ======
-    const tenants = {{ tenants | tojson }};
-    const token = "{{ session.get('token', '') }}";
 
-    // ====== DOM ELEMENTS ======
-    const tableBody = document.getElementById("tenantTableBody");
-    const pagination = document.getElementById("pagination");
+  <!-- Search & Filter Toolbar -->
+  <div class="px-3 px-md-4 pt-3 pb-2 border-bottom bg-light bg-opacity-50">
+    <div class="row g-2 align-items-end">
+      <div class="col-xl-4 col-lg-4 col-md-6 col-12">
+        <label for="tenantSearchInput" class="form-label small fw-semibold mb-1">Cari Tenant</label>
+        <div class="input-group input-group-sm">
+          <span class="input-group-text bg-white"><i class="bi bi-search text-secondary" aria-hidden="true"></i></span>
+          <input
+            type="search"
+            id="tenantSearchInput"
+            class="form-control"
+            placeholder="Cari nama brand atau lokasi..."
+          />
+        </div>
+      </div>
 
-    // ====== PAGINATION CONFIG ======
-    const perPage = 15;
-    let currentPage = 1;
-    const totalPages = Math.ceil(tenants.length / perPage);
+      <div class="col-xl-2 col-lg-2 col-md-6 col-6">
+        <label for="tenantTerminalFilter" class="form-label small fw-semibold mb-1">Terminal</label>
+        <select id="tenantTerminalFilter" class="form-select form-select-sm">
+          <option value="">Semua Terminal</option>
+          <option value="T1">Terminal 1</option>
+          <option value="T2">Terminal 2</option>
+          <option value="Non-T1">Non Terminal 1</option>
+          <option value="Non-T2">Non Terminal 2</option>
+        </select>
+      </div>
 
-    // ====== RENDER TABLE ======
-    function renderTable(page) {
-      tableBody.innerHTML = "";
-      const start = (page - 1) * perPage;
-      const end = start + perPage;
-      const batch = tenants.slice(start, end);
+      <div class="col-xl-3 col-lg-3 col-md-6 col-6">
+        <label for="tenantCategoryFilter" class="form-label small fw-semibold mb-1">Jenis Usaha</label>
+        <select id="tenantCategoryFilter" class="form-select form-select-sm">
+          <option value="">Semua Jenis Usaha</option>
+          <option value="Food & Beverage">Food &amp; Beverage</option>
+          <option value="Retail">Retail</option>
+          <option value="Services">Services</option>
+          <option value="Event & Promotion">Event &amp; Promotion</option>
+          <option value="Lounge">Lounge</option>
+        </select>
+      </div>
 
-      if (batch.length === 0) {
-        tableBody.innerHTML = `
+      <div class="col-xl-2 col-lg-2 col-md-4 col-8">
+        <label for="tenantPriceFilter" class="form-label small fw-semibold mb-1">Rentang Harga</label>
+        <select id="tenantPriceFilter" class="form-select form-select-sm">
+          <option value="">Semua Harga</option>
+          <option value="murah">Murah</option>
+          <option value="sedang">Sedang</option>
+          <option value="mahal">Mahal</option>
+          <option value="non_applicable">Tidak Berlaku (N/A)</option>
+        </select>
+      </div>
+
+      <div class="col-xl-1 col-lg-1 col-md-2 col-4 d-grid">
+        <button type="button" id="resetTenantFiltersBtn" class="btn btn-outline-secondary btn-sm">
+          Reset
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="jtr-panel-body">
+    <div class="table-responsive">
+      <table class="table jtr-table text-nowrap align-middle mb-0" id="tenantTable">
+        <thead>
           <tr>
-            <td colspan="10" class="text-center text-muted py-4">
-              Tidak ada data tenant ditemukan.
-            </td>
-          </tr>`;
-        return;
+            <th scope="col" class="text-center">
+              <input type="checkbox" id="selectAll" class="form-check-input" aria-label="Pilih semua tenant pada halaman ini" />
+            </th>
+            <th scope="col" class="text-end">ID</th>
+            <th scope="col">Nama Brand</th>
+            <th scope="col">Jenis Usaha</th>
+            <th scope="col">Lokasi</th>
+            <th scope="col" class="text-end">Rating</th>
+            <th scope="col" class="text-end">Total Ulasan</th>
+            <th scope="col">Rentang Harga</th>
+            <th scope="col" class="text-center">Gambar</th>
+            <th scope="col" class="text-center">Aksi</th>
+          </tr>
+        </thead>
+        <tbody id="tenantTableBody"></tbody>
+      </table>
+    </div>
+
+    <div class="mt-4 d-flex justify-content-end">
+      <nav aria-label="Navigasi halaman data tenant">
+        <ul class="pagination jtr-pagination mb-0" id="pagination"></ul>
+      </nav>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+  const allTenants = {{ tenants | tojson }};
+  const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute("content") || "";
+
+  const tableBody = document.getElementById("tenantTableBody");
+  const pagination = document.getElementById("pagination");
+  const selectAll = document.getElementById("selectAll");
+  const resultCountEl = document.getElementById("tenantResultCount");
+
+  const searchInput = document.getElementById("tenantSearchInput");
+  const terminalFilter = document.getElementById("tenantTerminalFilter");
+  const categoryFilter = document.getElementById("tenantCategoryFilter");
+  const priceFilter = document.getElementById("tenantPriceFilter");
+  const resetBtn = document.getElementById("resetTenantFiltersBtn");
+
+  const perPage = 15;
+  let currentPage = 1;
+  let filteredTenants = [...allTenants];
+
+  function createCell(text, className) {
+    const td = document.createElement("td");
+    if (className) td.className = className;
+    td.textContent = text === null || text === undefined ? "-" : String(text);
+    return td;
+  }
+
+  function applyFilters() {
+    const query = (searchInput?.value || "").trim().toLowerCase();
+    const termVal = (terminalFilter?.value || "").trim().toUpperCase();
+    const catVal = (categoryFilter?.value || "").trim().toLowerCase();
+    const priceVal = (priceFilter?.value || "").trim().toLowerCase();
+
+    filteredTenants = allTenants.filter((t) => {
+      if (query) {
+        const hay = `${t.nama_brand || ""} ${t.lokasi || ""}`.toLowerCase();
+        if (!hay.includes(query)) return false;
       }
+      if (termVal) {
+        const tTerm =
+          typeof window.extractTerminalClient === "function"
+            ? window.extractTerminalClient(t.lokasi).toUpperCase()
+            : "";
+        if (tTerm !== termVal) return false;
+      }
+      if (catVal && String(t.jenis_usaha || "").toLowerCase() !== catVal) {
+        return false;
+      }
+      if (priceVal && String(t.rentang_harga || "non_applicable").toLowerCase() !== priceVal) {
+        return false;
+      }
+      return true;
+    });
 
-      batch.forEach(tenant => {
-        const row = document.createElement("tr");
-        row.innerHTML = `
-          <td class="text-center"><input type="checkbox" class="select-user" value="${tenant.id}"/></td>
-          <td class="text-center">${tenant.id}</td>
-          <td>${tenant.nama_brand}</td>
-          <td class="text-center">${tenant.jenis_usaha}</td>
-          <td>${tenant.lokasi}</td>
-          <td class="text-center">${tenant.rating ?? "-"}</td>
-          <td class="text-center">${tenant.total_review ?? "-"}</td>
-          <td>${tenant.rentang_harga}</td>
-          <td class="text-center">
-            <img
-              src="/static/images/tenant/${tenant.gambar}"
-              alt="${tenant.nama_brand}"
-              width="50"
-              height="50"
-              class="rounded"
-              loading="lazy"
-            />
-          </td>
-          <td class="text-center">
-            <a href="/editTenant?id=${tenant.id}">
-              <button class="btn btn-sm btn-primary me-2">
-                <i class="bi bi-pencil-square text-white"></i>
-              </button>
-            </a>
-            <button class="btn btn-sm btn-danger delete-btn" data-id="${tenant.id}">
-              <i class="bi bi-trash3 text-white"></i>
-            </button>
-          </td>`;
-        tableBody.appendChild(row);
-      });
+    if (resultCountEl) {
+      resultCountEl.textContent = `${filteredTenants.length} tenant`;
+    }
+    currentPage = 1;
+    renderTable(currentPage);
+    renderPagination();
+  }
 
-      addDeleteListeners();
+  function renderTable(page) {
+    tableBody.textContent = "";
+    if (selectAll) selectAll.checked = false;
+
+    const batch = filteredTenants.slice((page - 1) * perPage, page * perPage);
+
+    if (batch.length === 0) {
+      const tr = document.createElement("tr");
+      const td = document.createElement("td");
+      td.colSpan = 10;
+      td.className = "text-center text-secondary py-5";
+      td.textContent =
+        allTenants.length === 0
+          ? "Belum ada data tenant yang tersimpan."
+          : "Tidak ada tenant yang sesuai dengan kriteria pencarian atau filter.";
+      tr.appendChild(td);
+      tableBody.appendChild(tr);
+      return;
     }
 
-    // ====== RENDER PAGINATION ======
-    function renderPagination() {
-      pagination.innerHTML = "";
+    const fragment = document.createDocumentFragment();
+    batch.forEach((tenant) => {
+      const row = document.createElement("tr");
 
-      const prevDisabled = currentPage === 1 ? "disabled" : "";
-      const nextDisabled = currentPage === totalPages ? "disabled" : "";
+      const cbTd = document.createElement("td");
+      cbTd.className = "text-center";
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.className = "form-check-input select-tenant";
+      cb.value = String(tenant.id);
+      cb.setAttribute("aria-label", `Pilih tenant ${tenant.nama_brand || tenant.id}`);
+      cbTd.appendChild(cb);
+      row.appendChild(cbTd);
 
-      pagination.innerHTML += `
-        <li class="page-item ${prevDisabled}">
-          <a class="page-link text-primary border-0" href="#" id="prevBtn">Prev</a>
-        </li>`;
+      row.appendChild(createCell(tenant.id, "text-end tabular-nums"));
+      row.appendChild(createCell(tenant.nama_brand, "fw-semibold"));
+      row.appendChild(createCell(tenant.jenis_usaha));
+      row.appendChild(createCell(tenant.lokasi));
+      row.appendChild(createCell(tenant.rating ?? "-", "text-end tabular-nums"));
+      row.appendChild(createCell(tenant.total_review ?? "-", "text-end tabular-nums"));
+      row.appendChild(
+        createCell(
+          typeof window.formatPriceLabel === "function"
+            ? window.formatPriceLabel(tenant.rentang_harga)
+            : tenant.rentang_harga
+        )
+      );
 
-      // auto-generate dynamic page numbers
-      for (let p = 1; p <= totalPages; p++) {
-        pagination.innerHTML += `
-          <li class="page-item ${p === currentPage ? "active" : ""}">
-            <a class="page-link ${p === currentPage ? "bg-primary text-white" : "text-primary"} border-0" href="#">${p}</a>
-          </li>`;
-      }
+      const imgTd = document.createElement("td");
+      imgTd.className = "text-center";
+      const img = document.createElement("img");
+      img.src =
+        typeof window.safeTenantImageSrc === "function"
+          ? window.safeTenantImageSrc(tenant.gambar)
+          : `/static/images/tenant/${encodeURIComponent(String(tenant.gambar || ""))}`;
+      img.alt = tenant.nama_brand || "Tenant";
+      img.width = 48;
+      img.height = 48;
+      img.className = "rounded object-fit-cover border";
+      img.loading = "lazy";
+      imgTd.appendChild(img);
+      row.appendChild(imgTd);
 
-      pagination.innerHTML += `
-        <li class="page-item ${nextDisabled}">
-          <a class="page-link text-primary border-0" href="#" id="nextBtn">Next</a>
-        </li>`;
+      const actionTd = document.createElement("td");
+      actionTd.className = "text-center";
 
-      // event handling
-      pagination.querySelectorAll(".page-item a").forEach((a) => {
-        a.addEventListener("click", e => {
-          e.preventDefault();
-          if (a.id === "prevBtn" && currentPage > 1) currentPage--;
-          else if (a.id === "nextBtn" && currentPage < totalPages) currentPage++;
-          else if (!a.id) currentPage = parseInt(a.textContent);
+      const editLink = document.createElement("a");
+      editLink.href = `/editTenant?id=${encodeURIComponent(String(tenant.id))}`;
+      editLink.className = "btn btn-sm btn-primary me-1";
+      editLink.setAttribute("aria-label", `Ubah ${tenant.nama_brand || tenant.id}`);
+      const editIcon = document.createElement("i");
+      editIcon.className = "bi bi-pencil-square";
+      editIcon.setAttribute("aria-hidden", "true");
+      editLink.appendChild(editIcon);
 
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "btn btn-sm btn-danger delete-btn";
+      delBtn.dataset.id = String(tenant.id);
+      delBtn.dataset.name = String(tenant.nama_brand || `ID ${tenant.id}`);
+      delBtn.setAttribute("aria-label", `Hapus ${tenant.nama_brand || tenant.id}`);
+      const delIcon = document.createElement("i");
+      delIcon.className = "bi bi-trash3";
+      delIcon.setAttribute("aria-hidden", "true");
+      delBtn.appendChild(delIcon);
+
+      actionTd.appendChild(editLink);
+      actionTd.appendChild(delBtn);
+      row.appendChild(actionTd);
+
+      fragment.appendChild(row);
+    });
+
+    tableBody.appendChild(fragment);
+  }
+
+  function renderPagination() {
+    pagination.textContent = "";
+    const totalPages = Math.max(1, Math.ceil(filteredTenants.length / perPage));
+
+    const makeItem = (label, disabled, active, onClick) => {
+      const li = document.createElement("li");
+      li.className = "page-item" + (disabled ? " disabled" : "") + (active ? " active" : "");
+      const a = document.createElement("a");
+      a.className = "page-link";
+      a.href = "#";
+      a.textContent = label;
+      if (disabled) a.setAttribute("aria-disabled", "true");
+      if (active) a.setAttribute("aria-current", "page");
+      a.addEventListener("click", (e) => {
+        e.preventDefault();
+        if (!disabled) onClick();
+      });
+      li.appendChild(a);
+      return li;
+    };
+
+    pagination.appendChild(
+      makeItem("Sebelumnya", currentPage <= 1, false, () => {
+        currentPage--;
+        renderTable(currentPage);
+        renderPagination();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      })
+    );
+
+    for (let p = 1; p <= totalPages; p++) {
+      pagination.appendChild(
+        makeItem(String(p), false, p === currentPage, () => {
+          currentPage = p;
           renderTable(currentPage);
           renderPagination();
           window.scrollTo({ top: 0, behavior: "smooth" });
-        });
-      });
+        })
+      );
     }
 
-    // ====== DELETE HANDLERS ======
-    function addDeleteListeners() {
-      const deleteButtons = document.querySelectorAll(".delete-btn");
-      deleteButtons.forEach(btn => {
-        btn.addEventListener("click", async () => {
-          const id = btn.getAttribute("data-id");
-          if (confirm(`Yakin ingin menghapus tenant dengan ID ${id}?`)) {
-            const response = await fetch(`/tenantDelete/${id}`, {
-              method: "DELETE",
-              headers: { "Authorization": `Bearer ${token}` },
-            });
-            const result = await response.json();
-            alert(result.success || result.error);
-            location.reload();
-          }
-        });
-      });
-    }
+    pagination.appendChild(
+      makeItem("Berikutnya", currentPage >= totalPages, false, () => {
+        currentPage++;
+        renderTable(currentPage);
+        renderPagination();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      })
+    );
+  }
 
-    // ====== SELECT ALL ======
-    const selectAll = document.getElementById("selectAll");
-    selectAll.addEventListener("change", function() {
-      document.querySelectorAll(".select-user").forEach(cb => cb.checked = selectAll.checked);
+  // Filter event bindings
+  [searchInput, terminalFilter, categoryFilter, priceFilter].forEach((el) => {
+    if (!el) return;
+    el.addEventListener(el.tagName === "INPUT" ? "input" : "change", applyFilters);
+  });
+
+  if (resetBtn) {
+    resetBtn.addEventListener("click", () => {
+      if (searchInput) searchInput.value = "";
+      if (terminalFilter) terminalFilter.value = "";
+      if (categoryFilter) categoryFilter.value = "";
+      if (priceFilter) priceFilter.value = "";
+      applyFilters();
     });
+  }
 
-    // ====== BATCH DELETE ======
-    const deleteBatchBtn = document.getElementById("deleteBatchBtn");
-    deleteBatchBtn.addEventListener("click", async () => {
-      const selected = Array.from(document.querySelectorAll(".select-user"))
-        .filter(cb => cb.checked)
-        .map(cb => parseInt(cb.value));
+  // Hapus tunggal via Modal Konfirmasi & Toast
+  tableBody.addEventListener("click", (e) => {
+    const btn = e.target.closest(".delete-btn");
+    if (!btn) return;
+    const id = btn.dataset.id;
+    const name = btn.dataset.name;
+
+    window.showJtrConfirm({
+      title: "Hapus Tenant",
+      message: `Yakin ingin menghapus tenant "${name}" (ID #${id})? Data dan gambar terkait akan dihapus permanen.`,
+      confirmLabel: "Ya, Hapus",
+      confirmClass: "btn-danger",
+      onConfirm: async () => {
+        try {
+          const response = await fetch(`/api/v1/tenants/${encodeURIComponent(id)}`, {
+            method: "DELETE",
+            credentials: "same-origin",
+            headers: {
+              Accept: "application/json",
+              "X-CSRFToken": csrfToken,
+            },
+          });
+          const result = await response.json();
+          if (response.ok) {
+            window.showJtrToast(result.success || "Tenant berhasil dihapus.", "success");
+            setTimeout(() => location.reload(), 650);
+          } else {
+            window.showJtrToast(result.error || "Gagal menghapus tenant.", "danger");
+          }
+        } catch (err) {
+          console.error(err);
+          window.showJtrToast("Terjadi kesalahan jaringan saat menghapus tenant.", "danger");
+        }
+      },
+    });
+  });
+
+  if (selectAll) {
+    selectAll.addEventListener("change", function() {
+      tableBody.querySelectorAll(".select-tenant").forEach((cb) => {
+        cb.checked = selectAll.checked;
+      });
+    });
+  }
+
+  // Hapus batch via Modal Konfirmasi & Toast
+  const deleteBatchBtn = document.getElementById("deleteBatchBtn");
+  if (deleteBatchBtn) {
+    deleteBatchBtn.addEventListener("click", () => {
+      const selected = Array.from(tableBody.querySelectorAll(".select-tenant:checked"))
+        .map((cb) => parseInt(cb.value, 10));
 
       if (selected.length === 0) {
-        alert("Pilih minimal satu tenant terlebih dahulu!");
+        window.showJtrToast("Pilih minimal satu tenant terlebih dahulu.", "warning");
         return;
       }
 
-      if (confirm(`Yakin ingin menghapus ${selected.length} tenant?`)) {
-        const response = await fetch(`/tenants/batch`, {
-          method: "DELETE",
-          headers: {
-            "Content-Type": "application/json",
-            "Authorization": `Bearer ${token}`,
-          },
-          body: JSON.stringify(selected),
-        });
-
-        const result = await response.json();
-        alert(result.success || result.error);
-        location.reload();
-      }
-    });
-
-    // ====== INIT ======
-    renderTable(currentPage);
-    renderPagination();
-  });
-
-  document.addEventListener("DOMContentLoaded", function() {
-    const token = "{{ session.get('token', '') }}";
-    const convertBtn = document.getElementById("convertCsvClient");
-    if (!convertBtn) return;
-
-    convertBtn.addEventListener("click", async (e) => {
-      e.preventDefault();
-
-      try {
-        const res = await fetch("{{ url_for('routes.download_csv') }}", {
-          method: "GET",
-          headers: {
-            "Authorization": `Bearer ${token}`
+      window.showJtrConfirm({
+        title: "Hapus Batch Tenant",
+        message: `Yakin ingin menghapus ${selected.length} tenant terpilih? Tindakan ini tidak dapat dibatalkan.`,
+        confirmLabel: `Hapus ${selected.length} Tenant`,
+        confirmClass: "btn-danger",
+        onConfirm: async () => {
+          try {
+            const response = await fetch("/api/v1/tenants/batch", {
+              method: "DELETE",
+              credentials: "same-origin",
+              headers: {
+                "Content-Type": "application/json",
+                Accept: "application/json",
+                "X-CSRFToken": csrfToken,
+              },
+              body: JSON.stringify(selected),
+            });
+            const result = await response.json();
+            if (response.ok) {
+              window.showJtrToast(result.success || "Batch tenant berhasil dihapus.", "success");
+              setTimeout(() => location.reload(), 650);
+            } else {
+              window.showJtrToast(result.error || "Gagal menghapus batch tenant.", "danger");
+            }
+          } catch (err) {
+            console.error(err);
+            window.showJtrToast("Terjadi kesalahan jaringan saat menghapus batch tenant.", "danger");
           }
-        });
-
-        if (!res.ok) return; // silently fail
-
-        // Ambil CSV sebagai teks
-        const csvText = await res.text();
-
-        // Parse CSV → Array-of-Arrays
-        const papaRes = Papa.parse(csvText, {
-          delimiter: "",
-          newline: "",
-          quoteChar: '"',
-          escapeChar: '"',
-          header: false,
-          skipEmptyLines: true,
-        });
-
-        const aoa = papaRes.data;
-
-        // Convert AOA → Worksheet & Workbook
-        const worksheet = XLSX.utils.aoa_to_sheet(aoa);
-        const workbook = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(workbook, worksheet, "Tenant Data");
-
-        // Auto-download Excel (.xlsx)
-        XLSX.writeFile(workbook, "tenant_dataset.xlsx");
-
-      } catch (err) {
-        console.error(err); // silent fail, no alert
-      }
+        },
+      });
     });
-  });
+  }
+
+  renderTable(currentPage);
+  renderPagination();
+});
 </script>
 {% endblock %}

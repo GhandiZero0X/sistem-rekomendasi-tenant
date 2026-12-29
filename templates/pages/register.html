@@ -1,91 +1,129 @@
+<!-- templates/pages/register.html -->
 {% extends "layout/baseAuthAdmin.html" %}
 
-{% block title %}- Register{% endblock %}
+{% block title %}- Daftar Akun{% endblock %}
 
 {% block content %}
-<div class="card-body">
-  <div class="text-center mb-3">
-    <img
-      src="{{ url_for('static', filename='static_admin/images/logos/logo.png') }}"
-      alt="Logo"
-      class="img-fluid mx-auto d-block"
-      style="max-height: 50px"
+<div class="text-center mb-4">
+  <img
+    src="{{ url_for('static', filename='static_admin/images/logos/logo.png') }}"
+    alt="Logo InJourney Airports"
+    class="img-fluid mx-auto mb-3"
+    style="max-height: 46px"
+  />
+  <h1 class="h4 mb-1">Daftar Akun Admin</h1>
+  <p class="text-secondary small mb-0">Akun baru memerlukan persetujuan Superadmin sebelum dapat digunakan.</p>
+</div>
+
+<div id="registerAlert" class="alert d-none" role="alert"></div>
+
+<form id="registerForm">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+  <div class="mb-3">
+    <label for="username" class="form-label fw-semibold">Username / Email</label>
+    <input
+      type="text"
+      class="form-control"
+      id="username"
+      name="username"
+      placeholder="Contoh: admin.juanda@injourney"
+      autocomplete="username"
+      required
     />
-    <p class="text-muted mt-2">Admin Injourney Airport</p>
   </div>
 
-  <form id="registerForm">
-    <div class="mb-3">
-      <label for="username" class="form-label">Username</label>
-      <input
-        type="text"
-        class="form-control"
-        id="username"
-        name="username"
-        placeholder="Masukkan username"
-        required
-      />
-    </div>
+  <div class="mb-4">
+    <label for="password" class="form-label fw-semibold">Kata Sandi</label>
+    <input
+      type="password"
+      class="form-control"
+      id="password"
+      name="password"
+      placeholder="Minimal 8 karakter"
+      autocomplete="new-password"
+      minlength="8"
+      required
+    />
+  </div>
 
-    <div class="mb-4">
-      <label for="password" class="form-label">Password</label>
-      <input
-        type="password"
-        class="form-control"
-        id="password"
-        name="password"
-        placeholder="Masukkan password"
-        required
-      />
-    </div>
+  <button type="submit" id="registerSubmitBtn" class="btn btn-primary w-100 py-2">
+    Daftar
+  </button>
 
-    <button type="submit" class="btn btn-primary w-100 py-2">Sign Up</button>
-
+  <div class="d-grid gap-2 mt-3">
     <a
       href="{{ url_for('routes.login_page') }}"
-      class="btn btn-outline-secondary w-100 py-2 mt-3"
+      class="btn btn-outline-primary py-2"
     >
-      Sudah punya akun? Login
+      Sudah punya akun? Masuk
     </a>
-  </form>
-</div>
+    <a
+      href="{{ url_for('routes.home') }}"
+      class="btn btn-link btn-sm text-secondary text-decoration-none mt-1"
+    >
+      <i class="bi bi-arrow-left me-1" aria-hidden="true"></i> Kembali ke Beranda Publik
+    </a>
+  </div>
+</form>
 {% endblock %}
 
 {% block scripts %}
 <script>
 document.addEventListener("DOMContentLoaded", () => {
   const form = document.getElementById("registerForm");
+  const alertBox = document.getElementById("registerAlert");
+  const submitBtn = document.getElementById("registerSubmitBtn");
+
+  function showAlert(type, message) {
+    alertBox.className = `alert alert-${type}`;
+    alertBox.textContent = message;
+  }
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
+    alertBox.classList.add("d-none");
 
     const username = e.target.username.value.trim();
     const password = e.target.password.value.trim();
 
     if (!username || !password) {
-      alert("Username dan password wajib diisi!");
+      showAlert("danger", "Username dan kata sandi wajib diisi.");
       return;
     }
 
+    window.setButtonLoading(submitBtn, true, "Mendaftar...");
     try {
-      const res = await fetch("/register", {
+      const csrfToken =
+        document.querySelector('meta[name="csrf-token"]')?.getAttribute("content") ||
+        e.target.csrf_token?.value ||
+        "";
+
+      const res = await fetch("/api/v1/auth/register", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        headers: {
+          "Content-Type": "application/json",
+          "Accept": "application/json",
+          "X-CSRFToken": csrfToken,
+        },
         body: JSON.stringify({ username, password }),
       });
 
       const data = await res.json();
 
       if (res.ok) {
-        alert(data.success);
-        // arahkan ke halaman login setelah sukses
-        window.location.href = "{{ url_for('routes.login_page') }}";
+        showAlert("success", data.success || "Registrasi berhasil. Mengarahkan ke halaman masuk...");
+        setTimeout(() => {
+          window.location.href = "{{ url_for('routes.login_page') }}";
+        }, 1200);
       } else {
-        alert(data.error || "Gagal registrasi.");
+        showAlert("danger", data.error || "Gagal melakukan registrasi.");
+        window.setButtonLoading(submitBtn, false);
       }
     } catch (err) {
       console.error(err);
-      alert("Terjadi kesalahan pada server.");
+      showAlert("danger", "Terjadi kesalahan pada server.");
+      window.setButtonLoading(submitBtn, false);
     }
   });
 });

@@ -1,57 +1,110 @@
 <!-- templates/pages/login.html -->
-{% extends "layout/baseAuthAdmin.html" %} 
+{% extends "layout/baseAuthAdmin.html" %}
 
-{% block title %}- Login{% endblock %}
+{% block title %}- Masuk{% endblock %}
 
 {% block content %}
-<div class="card-body">
-  <div class="text-center mb-4">
-    <img
-      src="{{ url_for('static', filename='static_admin/images/logos/logo.png') }}"
-      alt="Logo"
-      class="img-fluid mx-auto"
-      style="max-height: 50px"
-    />
-    <p class="text-muted mt-2">Admin Injourney Airport</p>
-  </div>
+<div class="text-center mb-4">
+  <img
+    src="{{ url_for('static', filename='static_admin/images/logos/logo.png') }}"
+    alt="Logo InJourney Airports"
+    class="img-fluid mx-auto mb-3"
+    style="max-height: 46px"
+  />
+  <h1 class="h4 mb-1">Masuk Portal Admin</h1>
+  <p class="text-secondary small mb-0">Juanda Tenant Rekomendasi &middot; InJourney Airports</p>
+</div>
 
-  <form id="loginForm">
-    <div class="mb-3">
-      <label class="form-label">Username</label>
-      <input type="text" name="username" class="form-control" required />
-    </div>
-    <div class="mb-4">
-      <label class="form-label">Password</label>
-      <input type="password" name="password" class="form-control" required />
-    </div>
-    <button type="submit" class="btn btn-primary w-100 py-2">Sign In</button>
-  </form>
+<div id="loginErrorAlert" class="alert alert-danger d-none" role="alert"></div>
+
+<form id="loginForm">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+  <div class="mb-3">
+    <label for="loginUsername" class="form-label fw-semibold">Username / Email</label>
+    <input
+      type="text"
+      id="loginUsername"
+      name="username"
+      class="form-control"
+      placeholder="Masukkan username atau email"
+      autocomplete="username"
+      required
+    />
+  </div>
+  <div class="mb-4">
+    <label for="loginPassword" class="form-label fw-semibold">Kata Sandi</label>
+    <input
+      type="password"
+      id="loginPassword"
+      name="password"
+      class="form-control"
+      placeholder="Masukkan kata sandi"
+      autocomplete="current-password"
+      required
+    />
+  </div>
+  <button type="submit" id="loginSubmitBtn" class="btn btn-primary w-100 py-2">
+    Masuk
+  </button>
+</form>
+
+<div class="d-grid gap-2 mt-3">
   <a
     href="{{ url_for('routes.register_page') }}"
-    class="btn btn-outline-secondary w-100 py-2 mt-3"
+    class="btn btn-outline-primary py-2"
   >
-    Create an account
+    Daftar Akun Admin
+  </a>
+  <a
+    href="{{ url_for('routes.home') }}"
+    class="btn btn-link btn-sm text-secondary text-decoration-none mt-1"
+  >
+    <i class="bi bi-arrow-left me-1" aria-hidden="true"></i> Kembali ke Beranda Publik
   </a>
 </div>
-{% endblock %} {% block scripts %}
+{% endblock %}
+
+{% block scripts %}
 <script>
   document.getElementById("loginForm").addEventListener("submit", async (e) => {
     e.preventDefault();
 
-    const username = e.target.username.value;
+    const alertBox = document.getElementById("loginErrorAlert");
+    const submitBtn = document.getElementById("loginSubmitBtn");
+    alertBox.classList.add("d-none");
+
+    const username = e.target.username.value.trim();
     const password = e.target.password.value;
+    const csrfToken =
+      document.querySelector('meta[name="csrf-token"]')?.getAttribute("content") ||
+      e.target.csrf_token?.value ||
+      "";
 
-    const res = await fetch("/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username, password }),
-    });
+    window.setButtonLoading(submitBtn, true, "Memproses...");
+    try {
+      const res = await fetch("/login", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          "Content-Type": "application/json",
+          "Accept": "application/json",
+          "X-CSRFToken": csrfToken,
+        },
+        body: JSON.stringify({ username, password }),
+      });
 
-    const data = await res.json();
-    if (res.ok && data.redirect) {
-      window.location.href = data.redirect;
-    } else {
-      alert(data.error || "Login gagal");
+      const data = await res.json();
+      if (res.ok && data.redirect) {
+        window.location.href = data.redirect;
+      } else {
+        alertBox.textContent = data.error || "Gagal masuk. Periksa kembali kredensial Anda.";
+        alertBox.classList.remove("d-none");
+        window.setButtonLoading(submitBtn, false);
+      }
+    } catch (err) {
+      alertBox.textContent = "Terjadi kesalahan jaringan. Silakan coba lagi.";
+      alertBox.classList.remove("d-none");
+      window.setButtonLoading(submitBtn, false);
     }
   });
 </script>

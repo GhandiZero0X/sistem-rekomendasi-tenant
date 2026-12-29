@@ -21,9 +21,9 @@ ul {
     padding-left: 0;
 }
 
-:focus {
-    outline: 0;
-    box-shadow: none !important;
+:focus-visible {
+    outline: 2px solid #0B3C74;
+    outline-offset: 2px;
 }
 
 .cursor-pointer {

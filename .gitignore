@@ -1,46 +1,93 @@
-# --- Virtual Environment ---
+# =============================================================================
+# Environment & Secrets
+# =============================================================================
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# =============================================================================
+# Python & Virtual Environment
+# =============================================================================
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*$py.class
+.venv/
 venv/
 env/
-.venv/
+ENV/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+dist/
+build/
+.ipynb_checkpoints/
 
-# --- Python Cache ---
-__pycache__/
-*.pyc
-*.pyo
-*.pyd
-
-# --- Env Files ---
-.env
-*.env
-
-# --- OS Generated ---
-.DS_Store
-Thumbs.db
-
-# --- IDE / Editor ---
-.vscode/
-.idea/
-
-# --- Logs ---
-*.log
-
-# --- Flask Cache / Instance ---
+# Flask Instance & Local DB
 instance/
 *.sqlite
 *.db
 
-# --- Build / Packaging ---
-build/
-dist/
-*.egg-info/
+# =============================================================================
+# Node / Frontend Tools
+# =============================================================================
+**/node_modules/
+npm-debug.log*
+yarn-error.log*
 
-# --- Uploaded files / Temporary data ---
+# =============================================================================
+# Data Sensitif, Arsip & Artefak ML Ter-generate
+# (Dataset dasar data/processed_tenant_data.csv tetap di-track agar clone baru
+#  dapat langsung menjalankan `python services/preprocessing.py` di localhost)
+# =============================================================================
 /data/*
 !data/.gitkeep
+!data/processed_tenant_data.csv
 
-# --- Jupyter ---
-.ipynb_checkpoints/
+data/users.csv
+data/data.zip
+data/*.zip
+data/*.rar
+data/processed_tenant_last.csv
+data/tenant_preprocessed.csv
+data/*.npy
+data/*.pkl
 
-# --- Compiled models ---
+# Artefak model / preprocessing terkompilasi lainnya
 models/*.pkl
 models/*.joblib
+development/terminal/*.npy
+development/terminal/*.pkl
+development/terminal/tenant_preprocessed.csv
+
+# Catatan: Gambar upload tenant runtime di static/images/tenant/ memakai
+# nama unik <slug>-<uuid>.webp. Jangan mengabaikan seluruh folder karena
+# aset gambar bawaan dataset berada di direktori yang sama.
+
+# =============================================================================
+# Development / Scratch / Logs
+# =============================================================================
+*.log
+*.tmp
+*.bak
+catatan.txt
+development/scrap_data/node_modules/
+development/paper/
+AUDIT_REPORT.md
+
+# =============================================================================
+# OS & IDE
+# =============================================================================
+**/.DS_Store
+Thumbs.db
+Desktop.ini
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+*.swo

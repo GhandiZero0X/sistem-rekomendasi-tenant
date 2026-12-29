@@ -3,28 +3,10 @@
     "development"
   ],
   "hints": {
-    "axe/parsing": [
-      "default",
-      {
-        "duplicate-id-active": "off"
-      }
-    ],
-    "axe/forms": [
-      "default",
-      {
-        "select-name": "off",
-        "label": "off"
-      }
-    ],
-    "disown-opener": "off",
-    "axe/name-role-value": [
-      "default",
-      {
-        "button-name": "off",
-        "link-name": "off"
-      }
-    ],
-    "no-inline-styles": "off",
+    "axe/parsing": "warning",
+    "axe/forms": "warning",
+    "axe/name-role-value": "warning",
+    "disown-opener": "warning",
     "compat-api/css": [
       "default",
       {

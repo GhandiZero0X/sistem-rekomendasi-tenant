@@ -1,307 +1,433 @@
 <!-- template/pages/dashboardUser.html -->
-{% extends "layout/baseAdmin.html" %} 
+{% extends "layout/baseAdmin.html" %}
 
-{% block title %}- Dashboard User{% endblock %}
+{% block title %}- Data Pengguna{% endblock %}
 
 {% block content %}
-<div class="col-lg-12">
-  <div class="card">
-    <div class="card-body">
-      <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
-        <h5 class="card-title mb-2 mb-sm-0">Data User</h5>
-        <div class="d-flex align-items-center gap-2">
-          <a
-            href="{{ url_for('routes.addUser') }}"
-            class="btn btn-primary btn-sm fw-semibold d-flex align-items-center"
-          >
-            <i class="bi bi-person-plus me-1"></i> Tambah User
-          </a>
-          <button
-            id="deleteBatchBtn"
-            class="btn btn-danger btn-sm fw-semibold d-flex align-items-center"
-          >
-            <i class="bi bi-trash3 me-1"></i> Hapus Batch User
-          </button>
-
-          <div class="dropdown">
-            <button
-              class="btn btn-success btn-sm dropdown-toggle fw-semibold d-flex align-items-center"
-              type="button"
-              data-bs-toggle="dropdown"
-              aria-expanded="false"
-            >
-              <i class="bi bi-download me-1"></i> Ekspor Data
-            </button>
-            <ul class="dropdown-menu dropdown-menu-end shadow-sm">
-              <li>
-                <a
-                  class="dropdown-item"
-                  href="{{ url_for('routes.download_userscsv') }}"
-                >
-                  <i
-                    class="bi bi-file-earmark-spreadsheet me-2 text-success"
-                  ></i>
-                  Ekspor ke CSV
-                </a>
-              </li>
-              <li>
-                <a
-                  class="dropdown-item"
-                  href="{{ url_for('routes.download_usersexcel') }}"
-                >
-                  <i class="bi bi-file-earmark-excel me-2 text-primary"></i>
-                  Ekspor ke Excel
-                </a>
-              </li>
-            </ul>
-          </div>
-        </div>
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+    {% for category, message in messages %}
+      <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+        {{ message }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup notifikasi"></button>
       </div>
+    {% endfor %}
+  {% endif %}
+{% endwith %}
 
-      <div class="table-responsive">
-        <table class="table text-nowrap align-middle mb-0">
-          <thead>
-            <tr class="border-2 border-bottom border-primary border-0">
-              <th scope="col" class="ps-2 text-center">
-                <input type="checkbox" id="selectAll" />
-              </th>
-              <th scope="col" class="text-center">ID</th>
-              <th scope="col" class="text-center">Username</th>
-              <th scope="col" class="text-center">Password</th>
-              <th scope="col" class="text-center">Status Approval</th>
-              <th scope="col" class="text-center">Role</th>
-              <th scope="col" class="text-center">Aksi</th>
-            </tr>
-          </thead>
-          <tbody id="userTableBody" class="table-group-divider"></tbody>
-        </table>
+<section class="jtr-panel" aria-labelledby="headingUserList">
+  <div class="jtr-panel-header">
+    <div>
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <h1 id="headingUserList" class="h4 mb-0">Data Pengguna</h1>
+        <span id="userResultCount" class="jtr-badge-navy tabular-nums">{{ users|length }} pengguna</span>
       </div>
+      <p class="text-secondary small mb-0 mt-1">Kelola hak akses dan status persetujuan akun pengelola.</p>
+    </div>
 
-      <div class="pagination-wrapper mt-4 d-flex justify-content-end">
-        <nav aria-label="Page navigation">
-          <ul class="pagination mb-0 border border-primary rounded-pill px-2" id="pagination"></ul>
-        </nav>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <a
+        href="{{ url_for('routes.addUser') }}"
+        class="btn btn-primary btn-sm d-inline-flex align-items-center gap-1"
+      >
+        <i class="bi bi-person-plus" aria-hidden="true"></i> Tambah Pengguna
+      </a>
+      <button
+        type="button"
+        id="deleteBatchBtn"
+        class="btn btn-danger btn-sm d-inline-flex align-items-center gap-1"
+      >
+        <i class="bi bi-person-x" aria-hidden="true"></i> Nonaktifkan Terpilih
+      </button>
+
+      <div class="dropdown">
+        <button
+          class="btn btn-outline-primary btn-sm dropdown-toggle d-inline-flex align-items-center gap-1"
+          type="button"
+          data-bs-toggle="dropdown"
+          aria-expanded="false"
+        >
+          <i class="bi bi-download" aria-hidden="true"></i> Ekspor Data
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+          <li>
+            <a class="dropdown-item" href="{{ url_for('routes.api_export_users_csv') }}">
+              <i class="bi bi-filetype-csv me-2 text-success" aria-hidden="true"></i>
+              Ekspor ke CSV
+            </a>
+          </li>
+          <li>
+            <a class="dropdown-item" href="{{ url_for('routes.api_export_users_excel') }}">
+              <i class="bi bi-file-earmark-excel me-2 text-primary" aria-hidden="true"></i>
+              Ekspor ke Excel (.xlsx)
+            </a>
+          </li>
+        </ul>
       </div>
     </div>
   </div>
-</div>
+
+  <!-- Search & Filter Toolbar -->
+  <div class="px-3 px-md-4 pt-3 pb-2 border-bottom bg-light bg-opacity-50">
+    <div class="row g-2 align-items-end">
+      <div class="col-lg-5 col-md-6 col-12">
+        <label for="userSearchInput" class="form-label small fw-semibold mb-1">Cari Pengguna</label>
+        <div class="input-group input-group-sm">
+          <span class="input-group-text bg-white"><i class="bi bi-search text-secondary" aria-hidden="true"></i></span>
+          <input
+            type="search"
+            id="userSearchInput"
+            class="form-control"
+            placeholder="Cari username atau email..."
+          />
+        </div>
+      </div>
+
+      <div class="col-lg-3 col-md-3 col-6">
+        <label for="userRoleFilter" class="form-label small fw-semibold mb-1">Peran</label>
+        <select id="userRoleFilter" class="form-select form-select-sm">
+          <option value="">Semua Peran</option>
+          <option value="admin">Admin</option>
+          <option value="superadmin">Superadmin</option>
+        </select>
+      </div>
+
+      <div class="col-lg-3 col-md-3 col-6">
+        <label for="userStatusFilter" class="form-label small fw-semibold mb-1">Status Approval</label>
+        <select id="userStatusFilter" class="form-select form-select-sm">
+          <option value="">Semua Status</option>
+          <option value="1">Aktif / Disetujui</option>
+          <option value="0">Menunggu Approval</option>
+        </select>
+      </div>
+
+      <div class="col-lg-1 col-12 d-grid">
+        <button type="button" id="resetUserFiltersBtn" class="btn btn-outline-secondary btn-sm">
+          Reset
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="jtr-panel-body">
+    <div class="table-responsive">
+      <table class="table jtr-table text-nowrap align-middle mb-0">
+        <thead>
+          <tr>
+            <th scope="col" class="text-center">
+              <input type="checkbox" id="selectAll" class="form-check-input" aria-label="Pilih semua pengguna pada halaman ini" />
+            </th>
+            <th scope="col" class="text-end">ID</th>
+            <th scope="col">Username</th>
+            <th scope="col" class="text-center">Status Persetujuan</th>
+            <th scope="col" class="text-center">Peran</th>
+            <th scope="col" class="text-center">Aksi</th>
+          </tr>
+        </thead>
+        <tbody id="userTableBody"></tbody>
+      </table>
+    </div>
+
+    <div class="mt-4 d-flex justify-content-end">
+      <nav aria-label="Navigasi halaman data pengguna">
+        <ul class="pagination jtr-pagination mb-0" id="pagination"></ul>
+      </nav>
+    </div>
+  </div>
+</section>
 {% endblock %}
 
 {% block scripts %}
 <script>
 document.addEventListener("DOMContentLoaded", function() {
-  const users = {{ users | tojson }};
-  const token = "{{ session.get('token', '') }}";
+  const allUsers = {{ users | tojson }};
+  const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute("content") || "";
 
   const tableBody = document.getElementById("userTableBody");
   const pagination = document.getElementById("pagination");
+  const selectAll = document.getElementById("selectAll");
+  const resultCountEl = document.getElementById("userResultCount");
+
+  const searchInput = document.getElementById("userSearchInput");
+  const roleFilter = document.getElementById("userRoleFilter");
+  const statusFilter = document.getElementById("userStatusFilter");
+  const resetBtn = document.getElementById("resetUserFiltersBtn");
+
   const perPage = 10;
   let currentPage = 1;
-  const totalPages = Math.ceil(users.length / perPage);
+  let filteredUsers = [...allUsers];
 
-  // === Render Tabel ===
+  function createCell(text, className) {
+    const td = document.createElement("td");
+    if (className) td.className = className;
+    td.textContent = text === null || text === undefined ? "-" : String(text);
+    return td;
+  }
+
+  function applyFilters() {
+    const query = (searchInput?.value || "").trim().toLowerCase();
+    const roleVal = (roleFilter?.value || "").trim().toLowerCase();
+    const statusVal = (statusFilter?.value || "").trim();
+
+    filteredUsers = allUsers.filter((u) => {
+      if (query && !String(u.username || "").toLowerCase().includes(query)) {
+        return false;
+      }
+      if (roleVal && String(u.role || "").toLowerCase() !== roleVal) {
+        return false;
+      }
+      if (statusVal !== "" && String(Number(u.status_approval)) !== statusVal) {
+        return false;
+      }
+      return true;
+    });
+
+    if (resultCountEl) {
+      resultCountEl.textContent = `${filteredUsers.length} pengguna`;
+    }
+    currentPage = 1;
+    renderTable(currentPage);
+    renderPagination();
+  }
+
   function renderTable(page) {
-    tableBody.innerHTML = "";
-    const start = (page - 1) * perPage;
-    const end = start + perPage;
-    const batch = users.slice(start, end);
+    tableBody.textContent = "";
+    if (selectAll) selectAll.checked = false;
+
+    const batch = filteredUsers.slice((page - 1) * perPage, page * perPage);
 
     if (batch.length === 0) {
-      tableBody.innerHTML = `
-        <tr><td colspan="10" class="text-center text-muted py-4">
-          Tidak ada data user ditemukan.
-        </td></tr>`;
+      const tr = document.createElement("tr");
+      const td = document.createElement("td");
+      td.colSpan = 6;
+      td.className = "text-center text-secondary py-5";
+      td.textContent =
+        allUsers.length === 0
+          ? "Belum ada data pengguna tersimpan."
+          : "Tidak ada pengguna yang sesuai dengan kriteria pencarian atau filter.";
+      tr.appendChild(td);
+      tableBody.appendChild(tr);
       return;
     }
 
-    batch.forEach(user => {
+    const fragment = document.createDocumentFragment();
+    batch.forEach((user) => {
       const row = document.createElement("tr");
-      row.innerHTML = `
-        <td class="text-center">
-          <input type="checkbox" class="select-user" value="${user.id}" />
-        </td>
-        <td class="text-center">${user.id}</td>
-        <td>${user.username}</td>
-        <td>
-          <span class="password-mask">********</span>
-          <button class="btn btn-sm btn-outline-secondary toggle-password">Lihat</button>
-          <span class="real-password d-none">${user.password}</span>
-        </td>
-        <td class="text-center">
-          ${
-            user.status_approval === 1
-              ? '<span class="badge bg-success-subtle text-success fw-semibold">Approved</span>'
-              : '<span class="badge bg-warning-subtle text-warning fw-semibold">Pending</span>'
-          }
-        </td>
-        <td class="text-center">${user.role}</td>
-        <td class="text-center">
-          <a href="/editUser?id=${user.id}">
-            <button class="btn btn-sm btn-primary me-2">
-              <i class="bi bi-pencil-square text-white"></i>
-            </button>
-          </a>
-          <button class="btn btn-sm btn-danger delete-btn" data-id="${user.id}">
-            <i class="bi bi-trash3 text-white"></i>
-          </button>
-        </td>`;
-      tableBody.appendChild(row);
+
+      const cbTd = document.createElement("td");
+      cbTd.className = "text-center";
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.className = "form-check-input select-user";
+      cb.value = String(user.id);
+      cb.setAttribute("aria-label", `Pilih pengguna ${user.username || user.id}`);
+      cbTd.appendChild(cb);
+      row.appendChild(cbTd);
+
+      row.appendChild(createCell(user.id, "text-end tabular-nums"));
+      row.appendChild(createCell(user.username, "fw-medium"));
+
+      const statusTd = document.createElement("td");
+      statusTd.className = "text-center";
+      const badge = document.createElement("span");
+      if (Number(user.status_approval) === 1) {
+        badge.className = "jtr-badge-approved";
+        badge.textContent = "Disetujui";
+      } else {
+        badge.className = "jtr-badge-pending";
+        badge.textContent = "Menunggu";
+      }
+      statusTd.appendChild(badge);
+      row.appendChild(statusTd);
+
+      row.appendChild(createCell(user.role, "text-center text-capitalize"));
+
+      const actionTd = document.createElement("td");
+      actionTd.className = "text-center";
+
+      const editLink = document.createElement("a");
+      editLink.href = `/editUser?id=${encodeURIComponent(String(user.id))}`;
+      editLink.className = "btn btn-sm btn-primary me-1";
+      editLink.setAttribute("aria-label", `Ubah ${user.username || user.id}`);
+      const editIcon = document.createElement("i");
+      editIcon.className = "bi bi-pencil-square";
+      editIcon.setAttribute("aria-hidden", "true");
+      editLink.appendChild(editIcon);
+
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "btn btn-sm btn-danger delete-btn";
+      delBtn.dataset.id = String(user.id);
+      delBtn.dataset.name = String(user.username || `ID ${user.id}`);
+      delBtn.setAttribute("aria-label", `Nonaktifkan ${user.username || user.id}`);
+      const delIcon = document.createElement("i");
+      delIcon.className = "bi bi-person-x";
+      delIcon.setAttribute("aria-hidden", "true");
+      delBtn.appendChild(delIcon);
+
+      actionTd.appendChild(editLink);
+      actionTd.appendChild(delBtn);
+      row.appendChild(actionTd);
+
+      fragment.appendChild(row);
     });
 
-    addDeleteListeners();
-    setupSelectAll();
-    setupTogglePassword();
+    tableBody.appendChild(fragment);
   }
 
-  // === Render Pagination ===
   function renderPagination() {
-    pagination.innerHTML = "";
+    pagination.textContent = "";
+    const totalPages = Math.max(1, Math.ceil(filteredUsers.length / perPage));
 
-    // Jika data di bawah 10, tampilkan hanya dummy preview (Prev | Next)
-    if (users.length <= perPage) {
-      pagination.innerHTML = `
-        <li class="page-item disabled">
-          <a class="page-link text-primary">Prev</a>
-        </li>
-        <li class="page-item active">
-          <a class="page-link bg-primary text-white border-0">1</a>
-        </li>
-        <li class="page-item disabled">
-          <a class="page-link text-primary">Next</a>
-        </li>`;
-      return; // stop di sini
-    }
-
-    // Normal pagination jika data > 10
-    const prevDisabled = currentPage === 1 ? "disabled" : "";
-    const nextDisabled = currentPage === totalPages ? "disabled" : "";
-
-    pagination.innerHTML += `
-      <li class="page-item ${prevDisabled}">
-        <a class="page-link text-primary border-0" href="#" id="prevBtn">Prev</a>
-      </li>`;
-
-    for (let p = 1; p <= totalPages; p++) {
-      pagination.innerHTML += `
-        <li class="page-item ${p === currentPage ? "active" : ""}">
-          <a class="page-link ${p === currentPage ? "bg-primary text-white" : "text-primary"} border-0" href="#">${p}</a>
-        </li>`;
-    }
-
-    pagination.innerHTML += `
-      <li class="page-item ${nextDisabled}">
-        <a class="page-link text-primary border-0" href="#" id="nextBtn">Next</a>
-      </li>`;
-
-    // Event klik pagination
-    pagination.querySelectorAll(".page-item a").forEach(a => {
-      a.addEventListener("click", e => {
+    const makeItem = (label, disabled, active, onClick) => {
+      const li = document.createElement("li");
+      li.className = "page-item" + (disabled ? " disabled" : "") + (active ? " active" : "");
+      const a = document.createElement("a");
+      a.className = "page-link";
+      a.href = "#";
+      a.textContent = label;
+      if (disabled) a.setAttribute("aria-disabled", "true");
+      if (active) a.setAttribute("aria-current", "page");
+      a.addEventListener("click", (e) => {
         e.preventDefault();
-        if (a.id === "prevBtn" && currentPage > 1) currentPage--;
-        else if (a.id === "nextBtn" && currentPage < totalPages) currentPage++;
-        else if (!a.id) currentPage = parseInt(a.textContent);
+        if (!disabled) onClick();
+      });
+      li.appendChild(a);
+      return li;
+    };
+
+    pagination.appendChild(
+      makeItem("Sebelumnya", currentPage <= 1, false, () => {
+        currentPage--;
         renderTable(currentPage);
         renderPagination();
-      });
-    });
-  }
+      })
+    );
 
-  // === Toggle Password ===
-  function setupTogglePassword() {
-    document.querySelectorAll(".toggle-password").forEach(btn => {
-      btn.addEventListener("click", () => {
-        const mask = btn.previousElementSibling;
-        const real = btn.nextElementSibling;
-        const showing = !real.classList.contains("d-none");
-
-        if (showing) {
-          real.classList.add("d-none");
-          mask.classList.remove("d-none");
-          btn.textContent = "Lihat";
-        } else {
-          real.classList.remove("d-none");
-          mask.classList.add("d-none");
-          btn.textContent = "Sembunyikan";
-        }
-      });
-    });
-  }
-
-  // === Tombol Hapus Tunggal ===
-  function addDeleteListeners() {
-    document.querySelectorAll(".delete-btn").forEach(btn => {
-      btn.addEventListener("click", async () => {
-        const id = btn.dataset.id;
-        if (confirm(`Yakin ingin menghapus user dengan ID ${id}?`)) {
-          const res = await fetch(`/userDelete/${id}`, {
-            method: "DELETE",
-            headers: { "Authorization": `Bearer ${token}` },
-          });
-          const result = await res.json();
-          alert(result.success || result.error);
-          location.reload();
-        }
-      });
-    });
-  }
-
-  // === Checkbox Select All ===
-  function setupSelectAll() {
-    const selectAll = document.getElementById("selectAll");
-    const checkboxes = document.querySelectorAll(".select-user");
-
-    selectAll.addEventListener("change", function() {
-      checkboxes.forEach(cb => cb.checked = selectAll.checked);
-    });
-  }
-
-  // === Tombol Batch Delete ===
-  document.getElementById("deleteBatchBtn").addEventListener("click", async () => {
-    const selected = Array.from(document.querySelectorAll(".select-user:checked"))
-      .map(cb => parseInt(cb.value));
-
-    if (selected.length === 0) {
-      alert("Pilih minimal satu user terlebih dahulu!");
-      return;
+    for (let p = 1; p <= totalPages; p++) {
+      pagination.appendChild(
+        makeItem(String(p), false, p === currentPage, () => {
+          currentPage = p;
+          renderTable(currentPage);
+          renderPagination();
+        })
+      );
     }
 
-    if (confirm(`Yakin ingin menghapus ${selected.length} user?`)) {
-      const response = await fetch(`/users/batch`, {
-        method: "DELETE",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${token}`,
-        },
-        body: JSON.stringify(selected),
-      });
+    pagination.appendChild(
+      makeItem("Berikutnya", currentPage >= totalPages, false, () => {
+        currentPage++;
+        renderTable(currentPage);
+        renderPagination();
+      })
+    );
+  }
 
-      const result = await response.json();
-      alert(result.success || result.error);
-      location.reload();
-    }
+  [searchInput, roleFilter, statusFilter].forEach((el) => {
+    if (!el) return;
+    el.addEventListener(el.tagName === "INPUT" ? "input" : "change", applyFilters);
   });
 
-  // === Toggle Lihat/Sembunyikan Password ===
-  function setupTogglePassword() {
-    document.querySelectorAll(".toggle-password").forEach(btn => {
-      btn.addEventListener("click", () => {
-        const row = btn.closest("td");
-        const mask = row.querySelector(".password-mask");
-        const real = row.querySelector(".real-password");
-        if (real.classList.contains("d-none")) {
-          mask.classList.add("d-none");
-          real.classList.remove("d-none");
-          btn.textContent = "Sembunyikan";
-        } else {
-          mask.classList.remove("d-none");
-          real.classList.add("d-none");
-          btn.textContent = "Lihat";
+  if (resetBtn) {
+    resetBtn.addEventListener("click", () => {
+      if (searchInput) searchInput.value = "";
+      if (roleFilter) roleFilter.value = "";
+      if (statusFilter) statusFilter.value = "";
+      applyFilters();
+    });
+  }
+
+  // Nonaktifkan tunggal via Modal Konfirmasi & Toast
+  tableBody.addEventListener("click", (e) => {
+    const btn = e.target.closest(".delete-btn");
+    if (!btn) return;
+    const id = btn.dataset.id;
+    const name = btn.dataset.name;
+
+    window.showJtrConfirm({
+      title: "Nonaktifkan Pengguna",
+      message: `Yakin ingin menonaktifkan akun "${name}" (ID #${id})? Akun tidak dapat masuk hingga disetujui kembali.`,
+      confirmLabel: "Ya, Nonaktifkan",
+      confirmClass: "btn-danger",
+      onConfirm: async () => {
+        try {
+          const res = await fetch(`/api/v1/users/${encodeURIComponent(id)}`, {
+            method: "DELETE",
+            credentials: "same-origin",
+            headers: {
+              Accept: "application/json",
+              "X-CSRFToken": csrfToken,
+            },
+          });
+          const result = await res.json();
+          if (res.ok) {
+            window.showJtrToast(result.success || "Pengguna berhasil dinonaktifkan.", "success");
+            setTimeout(() => location.reload(), 650);
+          } else {
+            window.showJtrToast(result.error || "Gagal menonaktifkan pengguna.", "danger");
+          }
+        } catch (err) {
+          console.error(err);
+          window.showJtrToast("Terjadi kesalahan jaringan saat menonaktifkan pengguna.", "danger");
         }
+      },
+    });
+  });
+
+  if (selectAll) {
+    selectAll.addEventListener("change", function() {
+      tableBody.querySelectorAll(".select-user").forEach((cb) => {
+        cb.checked = selectAll.checked;
       });
     });
   }
 
-  // === Jalankan pertama kali ===
+  // Nonaktifkan batch via Modal Konfirmasi & Toast
+  const deleteBatchBtn = document.getElementById("deleteBatchBtn");
+  if (deleteBatchBtn) {
+    deleteBatchBtn.addEventListener("click", () => {
+      const selected = Array.from(tableBody.querySelectorAll(".select-user:checked"))
+        .map((cb) => parseInt(cb.value, 10));
+
+      if (selected.length === 0) {
+        window.showJtrToast("Pilih minimal satu pengguna terlebih dahulu.", "warning");
+        return;
+      }
+
+      window.showJtrConfirm({
+        title: "Nonaktifkan Batch Pengguna",
+        message: `Yakin ingin menonaktifkan ${selected.length} akun pengguna terpilih?`,
+        confirmLabel: `Nonaktifkan ${selected.length} Akun`,
+        confirmClass: "btn-danger",
+        onConfirm: async () => {
+          try {
+            const response = await fetch("/api/v1/users/batch", {
+              method: "DELETE",
+              credentials: "same-origin",
+              headers: {
+                "Content-Type": "application/json",
+                Accept: "application/json",
+                "X-CSRFToken": csrfToken,
+              },
+              body: JSON.stringify(selected),
+            });
+
+            const result = await response.json();
+            if (response.ok) {
+              window.showJtrToast(result.success || "Batch pengguna berhasil dinonaktifkan.", "success");
+              setTimeout(() => location.reload(), 650);
+            } else {
+              window.showJtrToast(result.error || "Gagal menonaktifkan batch pengguna.", "danger");
+            }
+          } catch (err) {
+            console.error(err);
+            window.showJtrToast("Terjadi kesalahan jaringan saat menonaktifkan batch pengguna.", "danger");
+          }
+        },
+      });
+    });
+  }
+
   renderTable(currentPage);
   renderPagination();
 });

@@ -1,6 +1,6 @@
 # === Core Framework ===
 flask==3.0.3
-gunicorn==23.0.0
+gunicorn==23.0.0; sys_platform != "win32"
 
 # === Data Processing & Machine Learning ===
 pandas==2.2.2
@@ -9,7 +9,7 @@ scikit-learn==1.5.1
 scipy==1.13.0
 joblib==1.4.2
 openpyxl==3.1.5
-xlrd==2.0.1
+Pillow==12.3.0
 
 # === Auth & Security ===
 bcrypt==5.0.0
@@ -17,6 +17,7 @@ PyJWT==2.10.1
 python-dotenv==1.1.1
 flask-limiter==4.0.0
 flask-talisman==1.1.0
+Flask-WTF==1.2.2
 
 # === File Watching / Monitoring ===
 watchdog==6.0.0

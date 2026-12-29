@@ -1,0 +1,260 @@
+/* ==========================================================================
+   JTR Design Tokens — InJourney Airports / Bandara Internasional Juanda
+   Shared across Public & Admin Interfaces (WCAG AA >= 4.5:1 verified)
+   ========================================================================== */
+
+:root {
+  /* Brand Palette */
+  --jtr-primary: #0B3C74;
+  --jtr-primary-hover: #082B54;
+  --jtr-primary-soft: #EBF2FA;
+  --jtr-primary-rgb: 11, 60, 116;
+
+  /* Secondary Accent (Controlled Highlight) */
+  --jtr-accent: #0F766E;
+  --jtr-accent-bright: #0EA5A4;
+  --jtr-accent-soft: #E6F7F6;
+  --jtr-sky: #0369A1;
+  --jtr-sky-soft: #E0F2FE;
+
+  /* Neutral Surfaces & Borders */
+  --jtr-canvas: #F8FAFC;
+  --jtr-surface: #FFFFFF;
+  --jtr-surface-subtle: #F1F5F9;
+  --jtr-border: #E2E8F0;
+  --jtr-border-strong: #CBD5E1;
+
+  /* Typography Ink (WCAG AA compliant on #FFFFFF and #F8FAFC) */
+  --jtr-text: #0F172A;
+  --jtr-text-secondary: #475569;
+  --jtr-text-muted: #64748B;
+  --jtr-text-on-dark: #FFFFFF;
+  --jtr-text-on-dark-muted: #CBD5E1;
+
+  /* Semantic Status */
+  --jtr-success: #15803D;
+  --jtr-success-soft: #DCFCE7;
+  --jtr-warning: #B45309;
+  --jtr-warning-soft: #FEF3C7;
+  --jtr-danger: #B91C1C;
+  --jtr-danger-soft: #FEE2E2;
+
+  /* Typography */
+  --jtr-font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  /* Radius */
+  --jtr-radius-sm: 6px;
+  --jtr-radius-md: 10px;
+  --jtr-radius-lg: 14px;
+  --jtr-radius-xl: 18px;
+  --jtr-radius-pill: 9999px;
+
+  /* Subtle Functional Elevation */
+  --jtr-shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --jtr-shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.06);
+  --jtr-shadow-md: 0 8px 24px rgba(15, 23, 42, 0.08);
+
+  /* Z-Index Scale (Navbar < Backdrop < Modal < Toast) */
+  --jtr-z-dropdown: 1020;
+  --jtr-z-sticky: 1025;
+  --jtr-z-navbar: 1030;
+  --jtr-z-sidebar: 1035;
+  --jtr-z-backdrop: 1050;
+  --jtr-z-modal: 1055;
+  --jtr-z-toast: 1080;
+
+  /* Bootstrap 5.3.3 Token Alignment */
+  --bs-primary: #0B3C74;
+  --bs-primary-rgb: 11, 60, 116;
+  --bs-link-color: #0B3C74;
+  --bs-link-hover-color: #082B54;
+  --bs-body-font-family: var(--jtr-font-sans);
+  --bs-body-bg: var(--jtr-canvas);
+  --bs-body-color: var(--jtr-text);
+  --bs-border-color: var(--jtr-border);
+}
+
+/* Base Reset & Typography */
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: var(--jtr-font-sans);
+  background-color: var(--jtr-canvas);
+  color: var(--jtr-text);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  color: var(--jtr-text);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+/* Tabular Numbers for Ratings, Reviews, Scores & KPIs */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* WCAG 2.4.7 Global Focus-Visible Ring */
+:focus {
+  outline: none;
+}
+
+:focus-visible,
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+.btn:focus-visible,
+.form-control:focus-visible,
+.form-select:focus-visible {
+  outline: 2px solid var(--jtr-primary) !important;
+  outline-offset: 2px !important;
+  box-shadow: 0 0 0 4px rgba(var(--jtr-primary-rgb), 0.16) !important;
+}
+
+/* Skip to main content link for keyboard users */
+.jtr-skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: calc(var(--jtr-z-toast) + 10);
+  background: var(--jtr-primary);
+  color: var(--jtr-text-on-dark);
+  padding: 0.75rem 1.25rem;
+  font-weight: 600;
+  border-radius: 0 0 var(--jtr-radius-md) 0;
+  text-decoration: none;
+}
+
+.jtr-skip-link:focus {
+  left: 0;
+}
+
+/* Bootstrap Primary Button & Form Control Alignment */
+.btn-primary {
+  --bs-btn-bg: var(--jtr-primary);
+  --bs-btn-border-color: var(--jtr-primary);
+  --bs-btn-hover-bg: var(--jtr-primary-hover);
+  --bs-btn-hover-border-color: var(--jtr-primary-hover);
+  --bs-btn-active-bg: var(--jtr-primary-hover);
+  --bs-btn-active-border-color: var(--jtr-primary-hover);
+  --bs-btn-color: #FFFFFF;
+  font-weight: 600;
+  border-radius: var(--jtr-radius-md);
+}
+
+.btn-outline-primary {
+  --bs-btn-color: var(--jtr-primary);
+  --bs-btn-border-color: var(--jtr-primary);
+  --bs-btn-hover-bg: var(--jtr-primary);
+  --bs-btn-hover-border-color: var(--jtr-primary);
+  --bs-btn-hover-color: #FFFFFF;
+  --bs-btn-active-bg: var(--jtr-primary-hover);
+  font-weight: 600;
+  border-radius: var(--jtr-radius-md);
+}
+
+.btn-danger {
+  --bs-btn-bg: var(--jtr-danger);
+  --bs-btn-border-color: var(--jtr-danger);
+  --bs-btn-hover-bg: #991B1B;
+  --bs-btn-hover-border-color: #991B1B;
+  font-weight: 600;
+  border-radius: var(--jtr-radius-md);
+}
+
+.btn-success {
+  --bs-btn-bg: var(--jtr-success);
+  --bs-btn-border-color: var(--jtr-success);
+  --bs-btn-hover-bg: #166534;
+  --bs-btn-hover-border-color: #166534;
+  font-weight: 600;
+  border-radius: var(--jtr-radius-md);
+}
+
+.form-control,
+.form-select {
+  border-color: var(--jtr-border-strong);
+  border-radius: var(--jtr-radius-md);
+  color: var(--jtr-text);
+  background-color: var(--jtr-surface);
+}
+
+.form-control:focus,
+.form-select:focus {
+  border-color: var(--jtr-primary);
+}
+
+/* Modal & Backdrop Z-Index Guarantee */
+.modal-backdrop {
+  z-index: var(--jtr-z-backdrop);
+}
+
+.modal {
+  z-index: var(--jtr-z-modal);
+}
+
+.modal-content {
+  border: 1px solid var(--jtr-border);
+  border-radius: var(--jtr-radius-lg);
+  box-shadow: var(--jtr-shadow-md);
+}
+
+.modal-header {
+  border-bottom: 1px solid var(--jtr-border);
+}
+
+.modal-footer {
+  border-top: 1px solid var(--jtr-border);
+}
+
+/* Status & Domain Badges (WCAG AA) */
+.jtr-badge-navy {
+  background-color: var(--jtr-primary-soft);
+  color: var(--jtr-primary);
+  font-weight: 600;
+  font-size: 0.75rem;
+  padding: 0.3rem 0.6rem;
+  border-radius: var(--jtr-radius-pill);
+}
+
+.jtr-badge-teal {
+  background-color: var(--jtr-accent-soft);
+  color: var(--jtr-accent);
+  font-weight: 600;
+  font-size: 0.75rem;
+  padding: 0.3rem 0.6rem;
+  border-radius: var(--jtr-radius-pill);
+}
+
+.jtr-badge-neutral {
+  background-color: var(--jtr-surface-subtle);
+  color: var(--jtr-text-secondary);
+  font-weight: 600;
+  font-size: 0.75rem;
+  padding: 0.3rem 0.6rem;
+  border-radius: var(--jtr-radius-pill);
+}
+
+.jtr-badge-approved {
+  background-color: var(--jtr-success-soft);
+  color: var(--jtr-success);
+  font-weight: 600;
+  font-size: 0.75rem;
+  padding: 0.35rem 0.65rem;
+  border-radius: var(--jtr-radius-pill);
+}
+
+.jtr-badge-pending {
+  background-color: var(--jtr-warning-soft);
+  color: var(--jtr-warning);
+  font-weight: 600;
+  font-size: 0.75rem;
+  padding: 0.35rem 0.65rem;
+  border-radius: var(--jtr-radius-pill);
+}

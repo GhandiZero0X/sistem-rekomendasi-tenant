@@ -1,61 +1,93 @@
 {% extends "layout/baseEditAddAdmin.html" %}
 
-{% block title %}- Add User{% endblock %}
+{% block title %}- Tambah Pengguna{% endblock %}
 
 {% block content %}
-<div class="card-body">
-  <div class="d-flex align-items-center justify-content-between mb-5">
-    <h5 class="card-title fw-semibold mb-0 d-flex align-items-center">
-      <a href="{{ url_for('routes.user_dashboard') }}" class="me-4">
-        <i class="bi bi-arrow-left-circle fs-5"></i>
-      </a>
-      Form Add User
-    </h5>
-  </div>
-
-  <div class="card-body pt-0">
-    <form
-      action="{{ url_for('routes.addUser') }}"
-      method="POST"
-      enctype="multipart/form-data"
-    >
-
-      <div class="mb-4">
-        <label for="exampleInputEmail1" class="form-label">Username</label>
-        <input
-          type="email"
-          name="username"
-          class="form-control"
-          id="exampleInputEmail1"
-          aria-describedby="emailHelp"
-          required
-        />
-      </div>
-
-      <div class="mb-4">
-        <label for="exampleInputPassword1" class="form-label">Password</label>
-        <input
-          type="password"
-          name="password"
-          class="form-control"
-          id="exampleInputPassword1"
-          required
-        />
-      </div>
-
-      <div class="mb-5">
-        <label for="roleUser" class="form-label">Role</label>
-        <select class="form-select" id="roleUser" name="roleUser" required>
-          <option value="" selected disabled>Pilih Role</option>
-          <option value="superadmin">Superadmin</option>
-          <option value="admin">Admin</option>
-        </select>
-      </div>
-
-      <button type="submit" class="btn btn-primary w-100 py-2 mt-4 fw-semibold">
-        <i class="bi bi-upload me-1"></i> Submit
-      </button>
-    </form>
+<div class="jtr-panel-header">
+  <div class="d-flex align-items-center gap-3">
+    <a href="{{ url_for('routes.user_dashboard') }}" class="btn btn-outline-secondary btn-sm" aria-label="Kembali ke Data Pengguna">
+      <i class="bi bi-arrow-left" aria-hidden="true"></i>
+    </a>
+    <div>
+      <h1 class="h5 mb-0">Tambah Pengguna Baru</h1>
+      <p class="text-secondary small mb-0">Buat akun Admin atau Superadmin baru untuk panel pengelolaan.</p>
+    </div>
   </div>
 </div>
+
+<div class="jtr-panel-body">
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      {% for category, message in messages %}
+        <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+          {{ message }}
+          <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup notifikasi"></button>
+        </div>
+      {% endfor %}
+    {% endif %}
+  {% endwith %}
+
+  <form
+    action="{{ url_for('routes.addUser') }}"
+    method="POST"
+    enctype="multipart/form-data"
+  >
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+
+    <div class="mb-3">
+      <label for="usernameInput" class="form-label fw-semibold">Username / Email</label>
+      <input
+        type="email"
+        name="username"
+        class="form-control"
+        id="usernameInput"
+        placeholder="Contoh: admin.juanda@injourney"
+        value="{{ (form_data or {}).get('username', '') }}"
+        required
+      />
+    </div>
+
+    <div class="mb-3">
+      <label for="passwordInput" class="form-label fw-semibold">Kata Sandi</label>
+      <input
+        type="password"
+        name="password"
+        class="form-control"
+        id="passwordInput"
+        placeholder="Minimal 8 karakter"
+        minlength="8"
+        required
+      />
+      <div class="form-text">Minimal 8 karakter.</div>
+    </div>
+
+    <div class="mb-4">
+      <label for="roleUser" class="form-label fw-semibold">Peran</label>
+      {% set selected_role = (form_data or {}).get('role', '') %}
+      <select class="form-select" id="roleUser" name="roleUser" required>
+        <option value="" {% if not selected_role %}selected{% endif %} disabled>Pilih peran</option>
+        <option value="superadmin" {% if selected_role == 'superadmin' %}selected{% endif %}>Superadmin</option>
+        <option value="admin" {% if selected_role == 'admin' %}selected{% endif %}>Admin</option>
+      </select>
+    </div>
+
+    <div class="d-flex justify-content-end gap-2 mt-4">
+      <a href="{{ url_for('routes.user_dashboard') }}" class="btn btn-outline-secondary px-4">Batal</a>
+      <button type="submit" class="btn btn-primary px-4">
+        <i class="bi bi-check-lg me-1" aria-hidden="true"></i> Simpan Pengguna
+      </button>
+    </div>
+  </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.querySelector("form[method='POST']")?.addEventListener("submit", function(e) {
+    const btn = e.target.querySelector("button[type='submit']");
+    if (btn && typeof window.setButtonLoading === "function") {
+      window.setButtonLoading(btn, true, "Menyimpan...");
+    }
+  });
+</script>
 {% endblock %}

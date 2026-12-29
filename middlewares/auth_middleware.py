@@ -1,15 +1,27 @@
 from functools import wraps
-from flask import request, jsonify, session, redirect, url_for
+from flask import jsonify, redirect, render_template, request, session, url_for
 from utils.jwt_utils import decode_token
+
+
+def _is_api_request() -> bool:
+    accept = request.headers.get("Accept", "")
+    return (
+        request.path.startswith("/api/")
+        or request.is_json
+        or "application/json" in accept
+        or request.headers.get("X-Requested-With") == "XMLHttpRequest"
+        or request.method in ("DELETE", "PUT")
+    )
+
 
 def token_required(f):
     """
     Middleware untuk memastikan user sudah login.
-    Bisa baca token dari Authorization header ATAU session Flask.
+    Membaca token dari header Authorization ATAU session cookie Flask (same-origin).
     """
+
     @wraps(f)
     def decorated(*args, **kwargs):
-        # 1️⃣ Ambil token dari header Authorization
         auth_header = request.headers.get("Authorization")
 
         if auth_header:
@@ -19,27 +31,20 @@ def token_required(f):
             else:
                 token = auth_header.strip()
         else:
-            # 2️⃣ Kalau gak ada header, ambil token dari session Flask
             token = session.get("token")
 
-        # 3️⃣ Kalau token gak ditemukan → redirect ke login
         if not token:
-            # Kalau request dari API (JSON), kirim error JSON
-            if request.path.startswith("/api") or request.is_json:
-                return jsonify({"error": "Authorization header missing"}), 401
-            # Kalau dari halaman web → redirect ke login
+            if _is_api_request():
+                return jsonify({"error": "Authentication required"}), 401
             return redirect(url_for("routes.login_page"))
 
-        # 4️⃣ Decode token JWT
         data = decode_token(token)
         if "error" in data:
-            session.clear()  # hapus session biar gak nyangkut
-            # kalau token invalid/expired, arahkan ke login
-            if request.path.startswith("/api") or request.is_json:
+            session.clear()
+            if _is_api_request():
                 return jsonify(data), 401
             return redirect(url_for("routes.login_page"))
 
-        # 5️⃣ Simpan user info ke request
         request.user = data
         return f(*args, **kwargs)
 
@@ -48,33 +53,36 @@ def token_required(f):
 
 def role_required(required_role):
     """
-    Middleware untuk validasi role user (bisa single atau list).
-    Contoh:
-    @role_required("superadmin")
-    @role_required(["admin", "superadmin"])
+    Middleware untuk validasi role user (string atau list).
+    Mengembalikan JSON 403 untuk request API/AJAX dan halaman 403.html untuk rute browser HTML.
     """
+
     def wrapper(f):
         @wraps(f)
         def decorated(*args, **kwargs):
             user = getattr(request, "user", None)
             if not user:
-                return jsonify({"error": "Authentication required"}), 401
+                if _is_api_request():
+                    return jsonify({"error": "Authentication required"}), 401
+                return redirect(url_for("routes.login_page"))
 
             user_role = str(user.get("role", "")).lower()
 
-            # 🔹 Bisa handle list atau string
             if isinstance(required_role, list):
                 allowed_roles = [r.lower() for r in required_role]
-                if user_role not in allowed_roles:
-                    return jsonify({
-                        "error": f"Forbidden: role {required_role} required"
-                    }), 403
+                authorized = user_role in allowed_roles
+                msg = f"Forbidden: role {required_role} required"
             else:
-                if user_role != str(required_role).lower():
-                    return jsonify({
-                        "error": f"Forbidden: role '{required_role}' required"
-                    }), 403
+                authorized = user_role == str(required_role).lower()
+                msg = f"Forbidden: role '{required_role}' required"
+
+            if not authorized:
+                if _is_api_request():
+                    return jsonify({"error": msg}), 403
+                return render_template("pages/403.html", message=msg), 403
 
             return f(*args, **kwargs)
+
         return decorated
+
     return wrapper
