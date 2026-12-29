@@ -3,6 +3,8 @@ document.addEventListener("DOMContentLoaded", function () {
   const submitBtn = document.getElementById("lihatRekomendasiBtn");
   const resetTopBtn = document.getElementById("resetFilterTopBtn");
   const resetBtn = document.getElementById("resetFilterBtn");
+  const searchInput = document.getElementById("tenantSearchInput");
+  const clearSearchBtn = document.getElementById("clearSearchBtn");
   const selectLokasi = document.getElementById("kategoriSelect1");
   const selectAktivitas = document.getElementById("kategoriSelect2");
   const selectHarga = document.getElementById("kategoriSelect3");
@@ -17,22 +19,39 @@ document.addEventListener("DOMContentLoaded", function () {
 
   if (!submitBtn || !hasilSection || !container || !tenantDefault) return;
 
+  function tr(key, fallback) {
+    return typeof window.jtrT === "function" ? window.jtrT(key, fallback) : fallback;
+  }
+
+  function formatPrice(harga) {
+    if (typeof window.formatPriceLabelLocalized === "function") {
+      return window.formatPriceLabelLocalized(harga);
+    }
+    if (typeof window.formatPriceLabel === "function") {
+      return window.formatPriceLabel(harga);
+    }
+    return !harga || String(harga).toLowerCase() === "non_applicable" ? "-" : String(harga);
+  }
+
   const LOKASI_LABELS = {
-    T1: "Terminal 1",
-    T2: "Terminal 2",
-    "Non-T1": "Non Terminal 1",
-    "Non-T2": "Non Terminal 2",
+    T1: tr("filter.terminal_1", "Terminal 1"),
+    T2: tr("filter.terminal_2", "Terminal 2"),
+    "Non-T1": tr("filter.non_terminal_1", "Non Terminal 1"),
+    "Non-T2": tr("filter.non_terminal_2", "Non Terminal 2"),
   };
   const AKTIVITAS_LABELS = {
-    Makanan: "Makanan & Minuman",
-    Belanja: "Belanja & Ritel",
-    Service: "Layanan & Perbankan",
+    Makanan: tr("filter.act_food", "Makanan & Minuman"),
+    Belanja: tr("filter.act_shopping", "Belanja & Ritel"),
+    Service: tr("filter.act_service", "Layanan & Perbankan"),
   };
   const HARGA_LABELS = {
-    murah: "Murah",
-    sedang: "Sedang",
-    mahal: "Mahal",
+    murah: tr("filter.price_cheap", "Murah"),
+    sedang: tr("filter.price_medium", "Sedang"),
+    mahal: tr("filter.price_expensive", "Mahal"),
   };
+
+  let activeRecAbort = null;
+  let searchDebounceTimer = null;
 
   // === Helper kartu tenant (DOM API aman XSS, bebas nested interactive) ===
   function createTenantCardElement(tenant, options = {}) {
@@ -47,13 +66,7 @@ document.addEventListener("DOMContentLoaded", function () {
         ? window.safeTenantImageSrc(tenant.gambar)
         : `/static/images/tenant/${encodeURIComponent(String(tenant.gambar || ""))}`;
 
-    const priceLabel =
-      typeof window.formatPriceLabel === "function"
-        ? window.formatPriceLabel(tenant.rentang_harga)
-        : !tenant.rentang_harga ||
-            String(tenant.rentang_harga).toLowerCase() === "non_applicable"
-          ? "-"
-          : String(tenant.rentang_harga);
+    const priceLabel = formatPrice(tenant.rentang_harga);
 
     const card = document.createElement("article");
     card.className = "jtr-tenant-card position-relative";
@@ -68,9 +81,32 @@ document.addEventListener("DOMContentLoaded", function () {
     if (rank !== null && rank <= 3) {
       const rankBadge = document.createElement("span");
       rankBadge.className = "jtr-rank-badge tabular-nums";
-      rankBadge.textContent = `#${rank} Teratas`;
+      rankBadge.textContent = `${tr("results.top_rank_prefix", "#")}${rank} ${tr("results.top_rank_suffix", "Teratas")}`;
       media.appendChild(rankBadge);
     }
+
+    // Tombol "+ Bandingkan" (sibling di atas stretched-link dengan z-index: 3)
+    const compareBtn = document.createElement("button");
+    compareBtn.type = "button";
+    compareBtn.className = "jtr-compare-btn";
+    compareBtn.setAttribute("aria-pressed", "false");
+    compareBtn.dataset.id = String(tenant.id ?? "");
+    compareBtn.dataset.nama = tenant.nama_brand ?? "";
+    compareBtn.dataset.jenis = tenant.jenis_usaha ?? "";
+    compareBtn.dataset.lokasi = tenant.lokasi ?? "";
+    compareBtn.dataset.terminal = tenant.terminal ?? "";
+    compareBtn.dataset.rating = tenant.rating ?? "";
+    compareBtn.dataset.review = tenant.total_review ?? "";
+    compareBtn.dataset.harga = tenant.rentang_harga ?? "";
+    compareBtn.dataset.gambar = imgSrc;
+    const plusIcon = document.createElement("i");
+    plusIcon.className = "bi bi-plus-lg";
+    plusIcon.setAttribute("aria-hidden", "true");
+    compareBtn.appendChild(plusIcon);
+    compareBtn.appendChild(
+      document.createTextNode(" " + tr("compare.add_btn", "+ Bandingkan").replace(/^\+\s*/, ""))
+    );
+    media.appendChild(compareBtn);
 
     const img = document.createElement("img");
     img.src = imgSrc;
@@ -128,7 +164,7 @@ document.addEventListener("DOMContentLoaded", function () {
       const matchLabelRow = document.createElement("div");
       matchLabelRow.className = "jtr-match-label";
       const mText = document.createElement("span");
-      mText.textContent = "Kecocokan";
+      mText.textContent = tr("results.match_label", "Kecocokan");
       const mPct = document.createElement("span");
       mPct.className = "jtr-match-pct tabular-nums";
       mPct.textContent = `${scoreNum}%`;
@@ -153,6 +189,7 @@ document.addEventListener("DOMContentLoaded", function () {
     triggerBtn.className = "jtr-card-trigger stretched-link";
     triggerBtn.setAttribute("data-bs-toggle", "modal");
     triggerBtn.setAttribute("data-bs-target", "#detailModal");
+    triggerBtn.dataset.id = String(tenant.id ?? "");
     triggerBtn.dataset.nama = tenant.nama_brand ?? "";
     triggerBtn.dataset.jenis = tenant.jenis_usaha ?? "";
     triggerBtn.dataset.lokasi = tenant.lokasi ?? "";
@@ -163,7 +200,7 @@ document.addEventListener("DOMContentLoaded", function () {
     triggerBtn.dataset.match = tenant.match_score ?? "";
     triggerBtn.dataset.rank = rank !== null ? String(rank) : "";
     triggerBtn.dataset.gambar = imgSrc;
-    triggerBtn.textContent = "Lihat Detail ";
+    triggerBtn.textContent = `${tr("directory.detail_btn", "Lihat Detail")} `;
     const arrowIcon = document.createElement("i");
     arrowIcon.className = "bi bi-arrow-right";
     arrowIcon.setAttribute("aria-hidden", "true");
@@ -231,7 +268,7 @@ document.addEventListener("DOMContentLoaded", function () {
       spinner.className = "spinner-border spinner-border-sm me-2";
       spinner.setAttribute("aria-hidden", "true");
       loadBtn.appendChild(spinner);
-      loadBtn.appendChild(document.createTextNode("Memuat..."));
+      loadBtn.appendChild(document.createTextNode(tr("results.loading_more", "Memuat...")));
 
       try {
         const res = await fetch(
@@ -245,6 +282,7 @@ document.addEventListener("DOMContentLoaded", function () {
             frag.appendChild(createTenantCardElement(item, { hidden: false }));
           });
           targetContainer.appendChild(frag);
+          if (window.jtrCompare) window.jtrCompare.syncButtons();
 
           if (data.has_more) {
             loadBtn.dataset.nextPage = String(nextPage + 1);
@@ -320,14 +358,15 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   // === Active Filter Chips ===
-  function renderFilterChips(lokasi, aktivitas, harga) {
+  function renderFilterChips(q, lokasi, aktivitas, harga) {
     if (!activeFilterChips) return;
     activeFilterChips.textContent = "";
 
     const chips = [];
-    if (lokasi) chips.push(["Lokasi", LOKASI_LABELS[lokasi] || lokasi]);
-    if (aktivitas) chips.push(["Aktivitas", AKTIVITAS_LABELS[aktivitas] || aktivitas]);
-    if (harga) chips.push(["Harga", HARGA_LABELS[harga] || harga]);
+    if (q) chips.push([tr("results.chip_query", "Kata kunci"), q]);
+    if (lokasi) chips.push([tr("results.chip_location", "Lokasi"), LOKASI_LABELS[lokasi] || lokasi]);
+    if (aktivitas) chips.push([tr("results.chip_activity", "Aktivitas"), AKTIVITAS_LABELS[aktivitas] || aktivitas]);
+    if (harga) chips.push([tr("results.chip_price", "Harga"), HARGA_LABELS[harga] || harga]);
 
     chips.forEach(([key, val]) => {
       const span = document.createElement("span");
@@ -339,6 +378,12 @@ document.addEventListener("DOMContentLoaded", function () {
 
   // === Reset Filter ke Direktori Default ===
   function resetFilters() {
+    if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
+    if (activeAbort()) {
+      // aborted cleanly
+    }
+    if (searchInput) searchInput.value = "";
+    if (clearSearchBtn) clearSearchBtn.classList.add("d-none");
     if (selectLokasi) selectLokasi.value = "";
     if (selectAktivitas) selectAktivitas.value = "";
     if (selectHarga) selectHarga.value = "";
@@ -349,6 +394,15 @@ document.addEventListener("DOMContentLoaded", function () {
     if (loadMoreRecWrapper) loadMoreRecWrapper.classList.add("d-none");
     container.textContent = "";
     tenantDefault.classList.remove("d-none");
+  }
+
+  function activeAbort() {
+    if (activeRecAbort) {
+      activeRecAbort.abort();
+      activeRecAbort = null;
+      return true;
+    }
+    return false;
   }
 
   if (resetBtn) resetBtn.addEventListener("click", resetFilters);
@@ -397,19 +451,22 @@ document.addEventListener("DOMContentLoaded", function () {
 
     const h3 = document.createElement("h3");
     h3.className = "h5 mb-2";
-    h3.textContent = "Tenant Tidak Ditemukan";
+    h3.textContent = tr("results.empty_title", "Tenant Tidak Ditemukan");
 
     const p = document.createElement("p");
     p.className = "text-secondary mb-3 mx-auto";
     p.style.maxWidth = "460px";
     p.textContent =
       message ||
-      "Coba ubah kombinasi lokasi terminal, aktivitas, atau reset filter untuk melihat seluruh direktori tenant.";
+      tr(
+        "results.empty_desc",
+        "Coba ubah kata kunci pencarian, kombinasi terminal, aktivitas, atau reset filter untuk melihat seluruh direktori tenant."
+      );
 
     const cta = document.createElement("button");
     cta.type = "button";
     cta.className = "btn btn-primary btn-sm px-4 py-2";
-    cta.textContent = "Tampilkan Semua Tenant";
+    cta.textContent = tr("results.show_all_btn", "Tampilkan Semua Tenant");
     cta.addEventListener("click", resetFilters);
 
     box.appendChild(iconWrap);
@@ -420,7 +477,6 @@ document.addEventListener("DOMContentLoaded", function () {
     container.appendChild(col);
   }
 
-  // === Submit Pencarian Rekomendasi ===
   function setSubmitLoading(isLoading) {
     submitBtn.disabled = isLoading;
     submitBtn.textContent = "";
@@ -429,25 +485,30 @@ document.addEventListener("DOMContentLoaded", function () {
       sp.className = "spinner-border spinner-border-sm me-2";
       sp.setAttribute("aria-hidden", "true");
       submitBtn.appendChild(sp);
-      submitBtn.appendChild(document.createTextNode("Mencari..."));
+      submitBtn.appendChild(document.createTextNode(tr("filter.searching_btn", "Mencari...")));
     } else {
       const icon = document.createElement("i");
       icon.className = "bi bi-search me-2";
       icon.setAttribute("aria-hidden", "true");
       submitBtn.appendChild(icon);
-      submitBtn.appendChild(document.createTextNode("Lihat Rekomendasi"));
+      submitBtn.appendChild(document.createTextNode(tr("filter.submit_btn", "Lihat Rekomendasi")));
     }
   }
 
-  submitBtn.addEventListener("click", async function () {
+  async function executeSearchAndRecommend({ silentEmptyAlert = false } = {}) {
+    const q = (searchInput?.value || "").trim();
     const lokasi = selectLokasi?.value || "";
     const aktivitas = selectAktivitas?.value || "";
     const harga = selectHarga?.value || "";
 
-    if (!lokasi && !aktivitas && !harga) {
-      if (inlineAlert) {
-        inlineAlert.textContent =
-          "Pilih minimal satu filter (Lokasi, Aktivitas, atau Rentang Harga) terlebih dahulu.";
+    if (!q && !lokasi && !aktivitas && !harga) {
+      if (silentEmptyAlert) {
+        resetFilters();
+      } else if (inlineAlert) {
+        inlineAlert.textContent = tr(
+          "filter.empty_filter_alert",
+          "Masukkan kata kunci atau pilih minimal satu filter terlebih dahulu."
+        );
         inlineAlert.classList.remove("d-none");
       }
       return;
@@ -460,14 +521,18 @@ document.addEventListener("DOMContentLoaded", function () {
     if (resetTopBtn) resetTopBtn.classList.remove("d-none");
     if (loadMoreRecWrapper) loadMoreRecWrapper.classList.add("d-none");
 
-    renderFilterChips(lokasi, aktivitas, harga);
-    if (hasilCountBadge) hasilCountBadge.textContent = "Mencari...";
+    renderFilterChips(q, lokasi, aktivitas, harga);
+    if (hasilCountBadge) hasilCountBadge.textContent = tr("results.searching_badge", "Mencari...");
+
+    activeAbort();
+    activeRecAbort = new AbortController();
 
     setSubmitLoading(true);
     renderSkeletonCards(4);
 
     try {
       const params = new URLSearchParams({
+        ...(q && { q }),
         ...(lokasi && { lokasi }),
         ...(aktivitas && { aktivitas }),
         ...(harga && { harga }),
@@ -475,18 +540,19 @@ document.addEventListener("DOMContentLoaded", function () {
 
       const response = await fetch(`/api/v1/recommendations?${params.toString()}`, {
         headers: { Accept: "application/json" },
+        signal: activeRecAbort.signal,
       });
       const data = await response.json();
 
       if (!response.ok) {
-        if (hasilCountBadge) hasilCountBadge.textContent = "0 tenant";
-        renderEmptyState(data.error || "Terjadi kesalahan saat memproses filter.");
+        if (hasilCountBadge) hasilCountBadge.textContent = tr("results.count_zero", "0 tenant");
+        renderEmptyState(data.error || tr("results.generic_error", "Terjadi kesalahan saat memproses filter."));
         return;
       }
 
       const items = Array.isArray(data) ? data : data.recommendations || [];
       if (hasilCountBadge) {
-        hasilCountBadge.textContent = `${items.length} tenant ditemukan`;
+        hasilCountBadge.textContent = `${items.length} ${tr("results.count_suffix", "tenant ditemukan")}`;
       }
 
       container.textContent = "";
@@ -509,7 +575,7 @@ document.addEventListener("DOMContentLoaded", function () {
       }
 
       if (items.length === 0) {
-        renderEmptyState(data.filter_note);
+        renderEmptyState(null);
         return;
       }
 
@@ -520,15 +586,51 @@ document.addEventListener("DOMContentLoaded", function () {
         );
       });
       container.appendChild(fragment);
+      if (window.jtrCompare) window.jtrCompare.syncButtons();
 
       recVisibleCount = 0;
       revealNextRecBatch();
     } catch (err) {
+      if (err && err.name === "AbortError") return;
       console.error(err);
-      if (hasilCountBadge) hasilCountBadge.textContent = "Gagal memuat";
-      renderEmptyState("Gagal mengambil data rekomendasi dari server. Silakan coba lagi.");
+      if (hasilCountBadge) hasilCountBadge.textContent = tr("results.load_error", "Gagal memuat");
+      renderEmptyState(
+        tr("results.network_error", "Gagal mengambil data rekomendasi dari server. Silakan coba lagi.")
+      );
     } finally {
       setSubmitLoading(false);
     }
-  });
+  }
+
+  submitBtn.addEventListener("click", () => executeSearchAndRecommend({ silentEmptyAlert: false }));
+
+  // Real-time search input (250ms debounce) kompatibel dengan filter dropdown maupun direktori default
+  if (searchInput) {
+    searchInput.addEventListener("input", () => {
+      const hasVal = searchInput.value.trim().length > 0;
+      if (clearSearchBtn) clearSearchBtn.classList.toggle("d-none", !hasVal);
+
+      if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
+      searchDebounceTimer = setTimeout(() => {
+        executeSearchAndRecommend({ silentEmptyAlert: true });
+      }, 250);
+    });
+
+    searchInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
+        executeSearchAndRecommend({ silentEmptyAlert: false });
+      }
+    });
+  }
+
+  if (clearSearchBtn && searchInput) {
+    clearSearchBtn.addEventListener("click", () => {
+      searchInput.value = "";
+      clearSearchBtn.classList.add("d-none");
+      executeSearchAndRecommend({ silentEmptyAlert: true });
+      searchInput.focus();
+    });
+  }
 });

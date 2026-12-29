@@ -1,13 +1,13 @@
 <!doctype html>
-<html lang="id">
+<html lang="{{ current_lang }}">
 
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <meta name="description" content="Direktori dan rekomendasi tenant Bandar Udara Internasional Juanda Surabaya — InJourney Airports.">
+    <meta name="description" content="{{ t.meta.description }}">
     <meta name="author" content="Airport Technology - Juanda International Airport">
-    <title>JTR — Juanda Tenant Rekomendasi | InJourney Airports</title>
+    <title>{{ t.meta.title }}</title>
 
     <link rel="icon" type="image/png" href="{{ url_for('static', filename='images/logo.png') }}">
 
@@ -28,38 +28,41 @@
 </head>
 
 <body>
-    <a href="#main-content" class="jtr-skip-link">Langsung ke konten utama</a>
+    <a href="#main-content" class="jtr-skip-link">{{ t.meta.skip_to_content }}</a>
 
     <header>
-        <nav class="navbar navbar-expand-lg jtr-navbar" aria-label="Navigasi utama">
+        <nav class="navbar navbar-expand-lg jtr-navbar" aria-label="{{ t.nav.aria_label }}">
             <div class="container">
                 <a class="navbar-brand d-flex align-items-center py-1" href="{{ url_for('routes.home') }}">
                     <img src="{{ url_for('static', filename='images/logo-navbar.png') }}" class="jtr-navbar-logo" alt="Logo InJourney Airports" width="110" height="36">
                 </a>
 
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#publicNavbar"
-                    aria-controls="publicNavbar" aria-expanded="false" aria-label="Buka menu navigasi">
-                    <span class="navbar-toggler-icon"></span>
-                </button>
+                <div class="d-flex align-items-center gap-2 order-lg-3 ms-auto ms-lg-3">
+                    <!-- Language Switcher (ID | EN) -->
+                    <div class="jtr-lang-switch" role="group" aria-label="{{ t.nav.lang_label }}">
+                        <button type="button" class="jtr-lang-btn {% if current_lang == 'id' %}is-active{% endif %}" data-lang="id" aria-pressed="{{ 'true' if current_lang == 'id' else 'false' }}">ID</button>
+                        <button type="button" class="jtr-lang-btn {% if current_lang == 'en' %}is-active{% endif %}" data-lang="en" aria-pressed="{{ 'true' if current_lang == 'en' else 'false' }}">EN</button>
+                    </div>
 
-                <div class="collapse navbar-collapse" id="publicNavbar">
+                    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#publicNavbar"
+                        aria-controls="publicNavbar" aria-expanded="false" aria-label="{{ t.nav.menu_toggle }}">
+                        <span class="navbar-toggler-icon"></span>
+                    </button>
+                </div>
+
+                <div class="collapse navbar-collapse order-lg-2" id="publicNavbar">
                     <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-1 mt-3 mt-lg-0">
                         <li class="nav-item">
-                            <a class="nav-link" href="#beranda">Beranda</a>
+                            <a class="nav-link" href="#beranda">{{ t.nav.home }}</a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link" href="#rekomendasi">Cari Rekomendasi</a>
+                            <a class="nav-link" href="#rekomendasi">{{ t.nav.recommendations }}</a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link" href="#populer">Tenant Populer</a>
+                            <a class="nav-link" href="#populer">{{ t.nav.popular }}</a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link" href="#baru">Tenant Baru</a>
-                        </li>
-                        <li class="nav-item ms-lg-2 mt-2 mt-lg-0">
-                            <a class="btn btn-outline-primary btn-sm px-3 py-2" href="{{ url_for('routes.login_page') }}">
-                                <i class="bi bi-person-lock me-1" aria-hidden="true"></i> Portal Pengelola
-                            </a>
+                            <a class="nav-link" href="#baru">{{ t.nav.new }}</a>
                         </li>
                     </ul>
                 </div>
@@ -76,9 +79,9 @@
             <img src="{{ url_for('static', filename='images/logo_bagian_4.png') }}" alt="" class="jtr-logo-part part-4" width="96" height="96">
         </div>
         <div class="jtr-loading-brand">
-            <p class="jtr-loading-code">(JTR)</p>
-            <p class="jtr-loading-title">Juanda Tenant Rekomendasi</p>
-            <p class="jtr-loading-org">Injourney Airport</p>
+            <p class="jtr-loading-code">{{ t.loading.code }}</p>
+            <p class="jtr-loading-title">{{ t.loading.title }}</p>
+            <p class="jtr-loading-org">{{ t.loading.org }}</p>
         </div>
     </div>
 
@@ -87,13 +90,13 @@
         <section id="beranda" class="jtr-hero">
             <div class="container">
                 <div class="text-center">
-                    <p class="jtr-hero-code mb-1">(JTR)</p>
-                    <h1 class="jtr-hero-title mb-2">Juanda Tenant Rekomendasi</h1>
-                    <p class="jtr-hero-org">Injourney Airport</p>
+                    <p class="jtr-hero-code mb-1">{{ t.hero.code }}</p>
+                    <h1 class="jtr-hero-title mb-2">{{ t.hero.title }}</h1>
+                    <p class="jtr-hero-org">{{ t.hero.org }}</p>
                 </div>
 
                 <!-- Top 10 Tenant Pilihan -->
-                <div class="owl-carousel owl-theme" aria-label="Daftar tenant pilihan">
+                <div class="owl-carousel owl-theme" aria-label="{{ t.hero.carousel_aria }}">
                     {% for tenant in top_tenant %}
                     <article class="jtr-carousel-card item">
                         <div class="jtr-carousel-media">
@@ -125,52 +128,68 @@
             <div class="container">
                 <div class="jtr-filter-card">
                     <div class="mb-4">
-                        <h2 class="jtr-section-heading">Cari Rekomendasi Tenant</h2>
-                        <p class="jtr-section-lead">
-                            Pilih terminal, aktivitas, atau rentang harga untuk menemukan tenant yang paling sesuai dengan kebutuhan perjalanan Anda.
-                        </p>
+                        <h2 class="jtr-section-heading">{{ t.filter.heading }}</h2>
+                        <p class="jtr-section-lead">{{ t.filter.lead }}</p>
                     </div>
 
                     <div id="filterInlineAlert" class="alert alert-warning d-none mb-3" role="alert"></div>
 
                     <div class="row g-3 align-items-end">
+                        <!-- Pencarian Kata Kunci Real-Time (250ms debounce) -->
+                        <div class="col-12">
+                            <label for="tenantSearchInput" class="form-label jtr-filter-label">{{ t.filter.search_label }}</label>
+                            <div class="jtr-search-group">
+                                <i class="bi bi-search jtr-search-icon" aria-hidden="true"></i>
+                                <input
+                                    type="search"
+                                    id="tenantSearchInput"
+                                    class="form-control jtr-search-input"
+                                    placeholder="{{ t.filter.search_placeholder }}"
+                                    autocomplete="off"
+                                />
+                                <button type="button" id="clearSearchBtn" class="jtr-search-clear d-none" aria-label="{{ t.filter.search_clear_aria }}">
+                                    <i class="bi bi-x-lg" aria-hidden="true"></i>
+                                </button>
+                            </div>
+                        </div>
+
                         <div class="col-lg-4 col-md-4 col-12">
-                            <label for="kategoriSelect1" class="form-label jtr-filter-label">Lokasi / Terminal</label>
+                            <label for="kategoriSelect1" class="form-label jtr-filter-label">{{ t.filter.location_label }}</label>
                             <select class="form-select jtr-filter-select" id="kategoriSelect1">
-                                <option value="">Semua Lokasi</option>
-                                <option value="T1">Terminal 1</option>
-                                <option value="T2">Terminal 2</option>
-                                <option value="Non-T1">Non Terminal 1</option>
-                                <option value="Non-T2">Non Terminal 2</option>
+                                <option value="">{{ t.filter.all_locations }}</option>
+                                <option value="T1">{{ t.filter.terminal_1 }}</option>
+                                <option value="T2">{{ t.filter.terminal_2 }}</option>
+                                <option value="Non-T1">{{ t.filter.non_terminal_1 }}</option>
+                                <option value="Non-T2">{{ t.filter.non_terminal_2 }}</option>
                             </select>
                         </div>
 
                         <div class="col-lg-4 col-md-4 col-12">
-                            <label for="kategoriSelect2" class="form-label jtr-filter-label">Aktivitas</label>
+                            <label for="kategoriSelect2" class="form-label jtr-filter-label">{{ t.filter.activity_label }}</label>
                             <select class="form-select jtr-filter-select" id="kategoriSelect2">
-                                <option value="">Semua Aktivitas</option>
-                                <option value="Makanan">Makanan &amp; Minuman</option>
-                                <option value="Belanja">Belanja &amp; Ritel</option>
-                                <option value="Service">Layanan &amp; Perbankan</option>
+                                <option value="">{{ t.filter.all_activities }}</option>
+                                <option value="Makanan">{{ t.filter.act_food }}</option>
+                                <option value="Belanja">{{ t.filter.act_shopping }}</option>
+                                <option value="Service">{{ t.filter.act_service }}</option>
                             </select>
                         </div>
 
                         <div class="col-lg-4 col-md-4 col-12">
-                            <label for="kategoriSelect3" class="form-label jtr-filter-label">Rentang Harga</label>
+                            <label for="kategoriSelect3" class="form-label jtr-filter-label">{{ t.filter.price_label }}</label>
                             <select class="form-select jtr-filter-select" id="kategoriSelect3">
-                                <option value="">Semua Rentang Harga</option>
-                                <option value="murah">Murah</option>
-                                <option value="sedang">Sedang</option>
-                                <option value="mahal">Mahal</option>
+                                <option value="">{{ t.filter.all_prices }}</option>
+                                <option value="murah">{{ t.filter.price_cheap }}</option>
+                                <option value="sedang">{{ t.filter.price_medium }}</option>
+                                <option value="mahal">{{ t.filter.price_expensive }}</option>
                             </select>
                         </div>
 
                         <div class="col-12 mt-4 d-flex flex-wrap gap-2 justify-content-center">
                             <button type="button" id="lihatRekomendasiBtn" class="btn btn-primary jtr-filter-btn">
-                                <i class="bi bi-search me-2" aria-hidden="true"></i>Lihat Rekomendasi
+                                <i class="bi bi-search me-2" aria-hidden="true"></i>{{ t.filter.submit_btn }}
                             </button>
                             <button type="button" id="resetFilterTopBtn" class="btn btn-outline-secondary jtr-filter-btn d-none">
-                                <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Reset Filter
+                                <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>{{ t.filter.reset_btn }}
                             </button>
                         </div>
                     </div>
@@ -182,13 +201,13 @@
                         <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
                             <div>
                                 <div class="d-flex flex-wrap align-items-center gap-2">
-                                    <h2 class="jtr-subsection-heading mb-0">Hasil Rekomendasi</h2>
-                                    <span id="hasilCountBadge" class="jtr-badge-navy tabular-nums">0 tenant</span>
+                                    <h2 class="jtr-subsection-heading mb-0">{{ t.results.heading }}</h2>
+                                    <span id="hasilCountBadge" class="jtr-badge-navy tabular-nums">{{ t.results.count_zero }}</span>
                                 </div>
                                 <div id="activeFilterChips" class="d-flex flex-wrap gap-2 mt-2" aria-label="Filter aktif"></div>
                             </div>
                             <button type="button" id="resetFilterBtn" class="btn btn-outline-primary btn-sm px-3 py-2">
-                                <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Reset Filter
+                                <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>{{ t.filter.reset_btn }}
                             </button>
                         </div>
                     </div>
@@ -197,19 +216,19 @@
                 <div id="rekomendasiContainer" class="row g-4" aria-live="polite"></div>
 
                 <div class="text-center mt-4 d-none" id="loadMoreRekomendasi">
-                    <button type="button" class="btn btn-outline-primary px-4 py-2">Muat Lebih Banyak</button>
+                    <button type="button" class="btn btn-outline-primary px-4 py-2">{{ t.results.load_more }}</button>
                 </div>
 
-                <!-- Direktori Tenant Default (Hanya 8 item awal per seksi; sisanya on-demand via API) -->
+                <!-- Direktori Tenant Default -->
                 <div id="tenantDefault" class="mt-5">
                     <!-- Tenant Populer -->
                     <section id="populer" aria-labelledby="headingPopular">
                         <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
                             <div>
-                                <h2 id="headingPopular" class="jtr-subsection-heading">Tenant Populer</h2>
+                                <h2 id="headingPopular" class="jtr-subsection-heading">{{ t.directory.popular_title }}</h2>
                                 <p class="text-secondary small mb-0">
-                                    Menampilkan tenant dengan tingkat kunjungan dan ulasan tertinggi
-                                    (<span class="tabular-nums">{{ popular_total }}</span> tenant).
+                                    {{ t.directory.popular_desc }}
+                                    (<span class="tabular-nums">{{ popular_total }}</span> {{ t.directory.tenant_unit }}).
                                 </p>
                             </div>
                         </div>
@@ -219,6 +238,20 @@
                             <div class="tenant-card col-xl-3 col-lg-4 col-md-6 col-12">
                                 <article class="jtr-tenant-card position-relative">
                                     <div class="jtr-tenant-media">
+                                        <button type="button"
+                                            class="jtr-compare-btn"
+                                            aria-pressed="false"
+                                            data-id="{{ tenant.id }}"
+                                            data-nama="{{ tenant.nama_brand }}"
+                                            data-jenis="{{ tenant.jenis_usaha }}"
+                                            data-lokasi="{{ tenant.lokasi }}"
+                                            data-terminal="{{ tenant.terminal or 'Unknown' }}"
+                                            data-rating="{{ tenant.rating }}"
+                                            data-review="{{ tenant.total_review }}"
+                                            data-harga="{{ tenant.rentang_harga }}"
+                                            data-gambar="{{ url_for('static', filename='images/tenant/' + tenant.gambar) }}">
+                                            <i class="bi bi-plus-lg" aria-hidden="true"></i> {{ t.compare.add_btn | replace('+ ', '') }}
+                                        </button>
                                         <img src="{{ url_for('static', filename='images/tenant/' + tenant.gambar) }}"
                                             class="jtr-tenant-image" alt="{{ tenant.nama_brand }}" width="480" height="300" loading="lazy" decoding="async">
                                     </div>
@@ -236,6 +269,7 @@
                                             class="jtr-card-trigger stretched-link"
                                             data-bs-toggle="modal"
                                             data-bs-target="#detailModal"
+                                            data-id="{{ tenant.id }}"
                                             data-nama="{{ tenant.nama_brand }}"
                                             data-jenis="{{ tenant.jenis_usaha }}"
                                             data-lokasi="{{ tenant.lokasi }}"
@@ -244,20 +278,24 @@
                                             data-review="{{ tenant.total_review }}"
                                             data-harga="{{ tenant.rentang_harga }}"
                                             data-gambar="{{ url_for('static', filename='images/tenant/' + tenant.gambar) }}">
-                                            Lihat Detail <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                                            {{ t.directory.detail_btn }} <i class="bi bi-arrow-right" aria-hidden="true"></i>
                                         </button>
                                         <div class="jtr-tenant-stats tabular-nums">
-                                            <span class="jtr-stat-item" aria-label="Rating {{ tenant.rating }}">
+                                            <span class="jtr-stat-item" aria-label="{{ t.directory.rating_aria }} {{ tenant.rating }}">
                                                 <i class="bi bi-star-fill jtr-stat-star" aria-hidden="true"></i>
                                                 {{ tenant.rating }}
                                             </span>
-                                            <span class="jtr-stat-item" aria-label="{{ tenant.total_review }} ulasan">
+                                            <span class="jtr-stat-item" aria-label="{{ tenant.total_review }} {{ t.directory.reviews_aria }}">
                                                 <i class="bi bi-chat-left-text" aria-hidden="true"></i>
                                                 {{ tenant.total_review }}
                                             </span>
-                                            <span class="jtr-stat-item" aria-label="Rentang harga">
+                                            <span class="jtr-stat-item" aria-label="{{ t.directory.price_aria }}">
                                                 <i class="bi bi-tag" aria-hidden="true"></i>
-                                                {{ '-' if tenant.rentang_harga|lower == 'non_applicable' or not tenant.rentang_harga else tenant.rentang_harga|capitalize }}
+                                                {% set h_low = (tenant.rentang_harga or '')|lower %}
+                                                {% if h_low == 'murah' %}{{ t.filter.price_cheap }}
+                                                {% elif h_low == 'sedang' %}{{ t.filter.price_medium }}
+                                                {% elif h_low == 'mahal' %}{{ t.filter.price_expensive }}
+                                                {% else %}-{% endif %}
                                             </span>
                                         </div>
                                     </div>
@@ -273,7 +311,7 @@
                                 data-section="popular"
                                 data-next-page="2"
                                 data-per-page="{{ initial_batch }}">
-                                Muat Lebih Banyak
+                                {{ t.results.load_more }}
                             </button>
                         </div>
                         {% endif %}
@@ -283,10 +321,10 @@
                     <section id="baru" class="mt-5 pt-3" aria-labelledby="headingNew">
                         <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
                             <div>
-                                <h2 id="headingNew" class="jtr-subsection-heading">Tenant Baru</h2>
+                                <h2 id="headingNew" class="jtr-subsection-heading">{{ t.directory.new_title }}</h2>
                                 <p class="text-secondary small mb-0">
-                                    Pilihan tenant terbaru di area Terminal 1, Terminal 2, dan Non Terminal
-                                    (<span class="tabular-nums">{{ new_total }}</span> tenant).
+                                    {{ t.directory.new_desc }}
+                                    (<span class="tabular-nums">{{ new_total }}</span> {{ t.directory.tenant_unit }}).
                                 </p>
                             </div>
                         </div>
@@ -296,6 +334,20 @@
                             <div class="tenant-card col-xl-3 col-lg-4 col-md-6 col-12">
                                 <article class="jtr-tenant-card position-relative">
                                     <div class="jtr-tenant-media">
+                                        <button type="button"
+                                            class="jtr-compare-btn"
+                                            aria-pressed="false"
+                                            data-id="{{ tenant.id }}"
+                                            data-nama="{{ tenant.nama_brand }}"
+                                            data-jenis="{{ tenant.jenis_usaha }}"
+                                            data-lokasi="{{ tenant.lokasi }}"
+                                            data-terminal="{{ tenant.terminal or 'Unknown' }}"
+                                            data-rating="{{ tenant.rating }}"
+                                            data-review="{{ tenant.total_review }}"
+                                            data-harga="{{ tenant.rentang_harga }}"
+                                            data-gambar="{{ url_for('static', filename='images/tenant/' + tenant.gambar) }}">
+                                            <i class="bi bi-plus-lg" aria-hidden="true"></i> {{ t.compare.add_btn | replace('+ ', '') }}
+                                        </button>
                                         <img src="{{ url_for('static', filename='images/tenant/' + tenant.gambar) }}"
                                             class="jtr-tenant-image" alt="{{ tenant.nama_brand }}" width="480" height="300" loading="lazy" decoding="async">
                                     </div>
@@ -313,6 +365,7 @@
                                             class="jtr-card-trigger stretched-link"
                                             data-bs-toggle="modal"
                                             data-bs-target="#detailModal"
+                                            data-id="{{ tenant.id }}"
                                             data-nama="{{ tenant.nama_brand }}"
                                             data-jenis="{{ tenant.jenis_usaha }}"
                                             data-lokasi="{{ tenant.lokasi }}"
@@ -321,20 +374,24 @@
                                             data-review="{{ tenant.total_review }}"
                                             data-harga="{{ tenant.rentang_harga }}"
                                             data-gambar="{{ url_for('static', filename='images/tenant/' + tenant.gambar) }}">
-                                            Lihat Detail <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                                            {{ t.directory.detail_btn }} <i class="bi bi-arrow-right" aria-hidden="true"></i>
                                         </button>
                                         <div class="jtr-tenant-stats tabular-nums">
-                                            <span class="jtr-stat-item" aria-label="Rating {{ tenant.rating }}">
+                                            <span class="jtr-stat-item" aria-label="{{ t.directory.rating_aria }} {{ tenant.rating }}">
                                                 <i class="bi bi-star-fill jtr-stat-star" aria-hidden="true"></i>
                                                 {{ tenant.rating }}
                                             </span>
-                                            <span class="jtr-stat-item" aria-label="{{ tenant.total_review }} ulasan">
+                                            <span class="jtr-stat-item" aria-label="{{ tenant.total_review }} {{ t.directory.reviews_aria }}">
                                                 <i class="bi bi-chat-left-text" aria-hidden="true"></i>
                                                 {{ tenant.total_review }}
                                             </span>
-                                            <span class="jtr-stat-item" aria-label="Rentang harga">
+                                            <span class="jtr-stat-item" aria-label="{{ t.directory.price_aria }}">
                                                 <i class="bi bi-tag" aria-hidden="true"></i>
-                                                {{ '-' if tenant.rentang_harga|lower == 'non_applicable' or not tenant.rentang_harga else tenant.rentang_harga|capitalize }}
+                                                {% set h_low = (tenant.rentang_harga or '')|lower %}
+                                                {% if h_low == 'murah' %}{{ t.filter.price_cheap }}
+                                                {% elif h_low == 'sedang' %}{{ t.filter.price_medium }}
+                                                {% elif h_low == 'mahal' %}{{ t.filter.price_expensive }}
+                                                {% else %}-{% endif %}
                                             </span>
                                         </div>
                                     </div>
@@ -350,7 +407,7 @@
                                 data-section="new"
                                 data-next-page="2"
                                 data-per-page="{{ initial_batch }}">
-                                Muat Lebih Banyak
+                                {{ t.results.load_more }}
                             </button>
                         </div>
                         {% endif %}
@@ -360,23 +417,67 @@
         </section>
     </main>
 
-    <!-- Modal Detail Tenant -->
+    <!-- Floating Comparison Bar -->
+    <aside id="compareFloatingBar" class="jtr-compare-bar d-none" aria-label="{{ t.compare.bar_title }}">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <div class="d-flex flex-wrap align-items-center gap-2 min-w-0">
+                <span class="small fw-bold text-dark d-inline-flex align-items-center gap-2">
+                    <i class="bi bi-columns-gap text-primary" aria-hidden="true"></i>
+                    <span>{{ t.compare.bar_title }}</span>
+                    <span id="compareCountBadge" class="jtr-badge-navy tabular-nums">0/3</span>
+                </span>
+                <div id="compareSelectedChips" class="d-flex flex-wrap align-items-center gap-2"></div>
+            </div>
+            <div class="d-flex align-items-center gap-2 ms-auto">
+                <button type="button" id="clearCompareBtn" class="btn btn-outline-secondary btn-sm px-3">
+                    {{ t.compare.clear_all }}
+                </button>
+                <button type="button" id="openCompareModalBtn" class="btn btn-primary btn-sm px-3">
+                    {{ t.compare.compare_now }}
+                </button>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Modal Detail Tenant + Tenant Serupa -->
     <div class="modal fade" id="detailModal" tabindex="-1" aria-labelledby="detailModalLabel" aria-hidden="true">
-        <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h2 class="modal-title fs-5" id="detailModalLabel">Detail Tenant</h2>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup dialog"></button>
+                    <h2 class="modal-title fs-5" id="detailModalLabel">{{ t.modal.default_title }}</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ t.modal.close_aria }}"></button>
                 </div>
                 <div class="modal-body">
-                    <p class="text-secondary mb-0">Pilih salah satu tenant untuk melihat informasi lengkap.</p>
+                    <p class="text-secondary mb-0">{{ t.modal.default_desc }}</p>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-primary px-4" data-bs-dismiss="modal">Tutup</button>
+                    <button type="button" class="btn btn-primary px-4" data-bs-dismiss="modal">{{ t.modal.close_btn }}</button>
                 </div>
             </div>
         </div>
     </div>
+
+    <!-- Modal Perbandingan Tenant Side-by-Side -->
+    <div class="modal fade" id="compareModal" tabindex="-1" aria-labelledby="compareModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div>
+                        <h2 class="modal-title fs-5 mb-0" id="compareModalLabel">{{ t.compare.modal_title }}</h2>
+                        <p class="small text-secondary mb-0">{{ t.compare.modal_subtitle }}</p>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ t.modal.close_aria }}"></button>
+                </div>
+                <div class="modal-body" id="compareModalBody"></div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-primary px-4" data-bs-dismiss="modal">{{ t.modal.close_btn }}</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Public Toast Container (di bawah navbar agar tidak menutupi tombol header) -->
+    <div class="toast-container position-fixed end-0 p-3" id="jtrToastContainer" style="top: 4.25rem; z-index: var(--jtr-z-toast);"></div>
 
     <footer class="jtr-footer">
         <div class="container">
@@ -386,28 +487,27 @@
                         <img src="{{ url_for('static', filename='images/logo_footer.png') }}"
                             class="jtr-footer-logo" alt="Logo InJourney Airports" width="160" height="44" loading="lazy">
                     </a>
-                    <p class="jtr-footer-text mb-1">Bandar Udara Internasional Juanda</p>
-                    <p class="jtr-footer-text mb-1">Jalan Ir. Haji Juanda, Surabaya 61253</p>
-                    <p class="jtr-footer-text tabular-nums mb-1">Telepon Terminal 1: (+6231) 2986200</p>
-                    <p class="jtr-footer-text tabular-nums mb-0">Telepon Terminal 2: (+6231) 2986700</p>
+                    <p class="jtr-footer-text mb-1">{{ t.footer.airport_name }}</p>
+                    <p class="jtr-footer-text mb-1">{{ t.footer.address }}</p>
+                    <p class="jtr-footer-text tabular-nums mb-1">{{ t.footer.phone_t1 }}</p>
+                    <p class="jtr-footer-text tabular-nums mb-0">{{ t.footer.phone_t2 }}</p>
                 </div>
 
                 <div class="col-lg-2 col-md-6 col-12">
-                    <h3 class="jtr-footer-title">Navigasi Cepat</h3>
+                    <h3 class="jtr-footer-title">{{ t.footer.quick_nav }}</h3>
                     <ul class="list-unstyled mb-0">
-                        <li><a href="#rekomendasi" class="jtr-footer-link">Cari Rekomendasi</a></li>
-                        <li><a href="#populer" class="jtr-footer-link">Tenant Populer</a></li>
-                        <li><a href="#baru" class="jtr-footer-link">Tenant Baru</a></li>
-                        <li><a href="{{ url_for('routes.login_page') }}" class="jtr-footer-link">Login Pengelola</a></li>
+                        <li><a href="#rekomendasi" class="jtr-footer-link">{{ t.nav.recommendations }}</a></li>
+                        <li><a href="#populer" class="jtr-footer-link">{{ t.nav.popular }}</a></li>
+                        <li><a href="#baru" class="jtr-footer-link">{{ t.nav.new }}</a></li>
                     </ul>
                 </div>
 
                 <div class="col-lg-3 col-md-6 col-12">
-                    <h3 class="jtr-footer-title">Kontak Resmi</h3>
+                    <h3 class="jtr-footer-title">{{ t.footer.official_contact }}</h3>
                     <div class="mb-2">
                         <a href="tel:172" class="jtr-footer-link d-inline-flex align-items-center gap-2 tabular-nums">
                             <i class="bi bi-telephone-inbound-fill" aria-hidden="true"></i>
-                            <span>Contact Center 172</span>
+                            <span>{{ t.footer.hotline }}</span>
                         </a>
                     </div>
                     <div>
@@ -419,8 +519,8 @@
                 </div>
 
                 <div class="col-lg-3 col-md-6 col-12">
-                    <h3 class="jtr-footer-title">Media Sosial</h3>
-                    <p class="jtr-footer-text mb-3">Kanal informasi resmi Bandar Udara Internasional Juanda.</p>
+                    <h3 class="jtr-footer-title">{{ t.footer.social_title }}</h3>
+                    <p class="jtr-footer-text mb-3">{{ t.footer.social_desc }}</p>
                     <ul class="jtr-social-list">
                         <li>
                             <a href="https://www.facebook.com/juandaairport/" class="jtr-social-link"
@@ -451,19 +551,24 @@
             </div>
 
             <div class="jtr-footer-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
-                <span>&copy; InJourney Airports — Bandar Udara Internasional Juanda.</span>
-                <span>Juanda Tenant Rekomendasi (JTR)</span>
+                <span>{{ t.footer.copyright }}</span>
+                <span>{{ t.footer.brand_footer }}</span>
             </div>
         </div>
     </footer>
 
-    <!-- Single Bootstrap 5.3.3 Bundle + App Scripts -->
+    <!-- Non-executable JSON i18n payload (CSP compliant) -->
+    <script type="application/json" id="jtr-i18n-data">{{ t | tojson }}</script>
+
+    <!-- Single Bootstrap 5.3.3 Bundle + External App Scripts -->
     <script src="{{ url_for('static', filename='js/jquery.min.js') }}"></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="{{ url_for('static', filename='js/owl.carousel.min.js') }}"></script>
     <script src="{{ url_for('static', filename='js/custom.js') }}"></script>
     <script src="{{ url_for('static', filename='js/utils.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/i18n.js') }}"></script>
     <script src="{{ url_for('static', filename='js/loading.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/compare.js') }}"></script>
     <script src="{{ url_for('static', filename='js/modal.js') }}"></script>
     <script src="{{ url_for('static', filename='js/rekomendasi.js') }}"></script>
 </body>

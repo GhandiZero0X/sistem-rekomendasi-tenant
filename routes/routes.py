@@ -14,6 +14,7 @@ from flask import (
 from controllers.algoritmaController import (
     engine,
     get_recommendations_by_filters,
+    get_similar_tenants,
     get_top_recommendation,
     run_clustering,
 )
@@ -47,6 +48,7 @@ from controllers.userController import (
 from extensions import limiter
 from middlewares.auth_middleware import role_required, token_required
 from utils.config import get_upload_dir
+from utils.i18n import get_translations, normalize_lang
 from utils.upload_utils import save_validated_image
 
 routes = Blueprint("routes", __name__)
@@ -67,6 +69,9 @@ def health_check():
 # ===== Halaman Publik & SSR Admin =====
 @routes.route("/", methods=["GET"])
 def home():
+    current_lang = normalize_lang(request.cookies.get("jtr_lang") or session.get("jtr_lang"))
+    t = get_translations(current_lang)
+
     hasil_cluster = run_clustering()
     cluster_popular = hasil_cluster["clusters"].get("popular", pd.DataFrame())
     cluster_new = hasil_cluster["clusters"].get("new", pd.DataFrame())
@@ -78,6 +83,8 @@ def home():
 
     return render_template(
         "index.html",
+        t=t,
+        current_lang=current_lang,
         top_tenant=top_tenant.to_dict(orient="records"),
         cluster_popular=popular_initial,
         cluster_new=new_initial,
@@ -87,6 +94,17 @@ def home():
         new_has_more=len(cluster_new) > initial_batch,
         initial_batch=initial_batch,
     )
+
+
+@routes.route("/api/v1/lang", methods=["POST"])
+def api_set_language():
+    data = request.get_json(silent=True) or {}
+    raw_lang = data.get("lang") or request.form.get("lang")
+    lang = normalize_lang(raw_lang)
+    session["jtr_lang"] = lang
+    resp = jsonify({"status": "ok", "lang": lang})
+    resp.set_cookie("jtr_lang", lang, max_age=30 * 24 * 3600, samesite="Lax")
+    return resp, 200
 
 
 @routes.route("/login", methods=["GET", "POST"])
@@ -554,6 +572,15 @@ def api_public_tenants():
     )
 
 
+@routes.route("/api/v1/tenants/<int:tenant_id>/similar", methods=["GET"])
+def api_similar_tenants(tenant_id):
+    limit = min(6, max(1, request.args.get("limit", default=4, type=int)))
+    similar = get_similar_tenants(tenant_id, top_n=limit)
+    if similar is None:
+        return jsonify({"error": f"Tenant dengan id {tenant_id} tidak ditemukan."}), 404
+    return jsonify({"seed_id": int(tenant_id), "similar": similar, "total": len(similar)}), 200
+
+
 @routes.route("/api/v1/tenants/top", methods=["GET"])
 @routes.route("/toptenants", methods=["GET"])
 def top_tenants():
@@ -567,12 +594,13 @@ def recommend():
     lokasi = request.args.get("lokasi")
     aktivitas = request.args.get("aktivitas")
     harga = request.args.get("harga")
-    hasil = get_recommendations_by_filters(lokasi, aktivitas, harga, top_n=30)
+    q = request.args.get("q")
+    hasil = get_recommendations_by_filters(lokasi, aktivitas, harga, top_n=30, q=q)
 
     if hasil is None:
         return (
             jsonify(
-                {"error": "Minimal isi salah satu filter (lokasi / aktivitas / harga)."}
+                {"error": "Minimal isi kata kunci pencarian atau salah satu filter (lokasi / aktivitas / harga)."}
             ),
             400,
         )

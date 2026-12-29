@@ -374,20 +374,24 @@ class RecommenderEngine:
         rentang_harga=None,
         top_n: int = 10,
         seed_id=None,
+        q=None,
     ):
         """
-        Rekomendasi berbasis Content-Based Filtering yang mematuhi filter lokasi & aktivitas,
-        dengan fallback eksplisit untuk rentang_harga, deterministic tie-breaking, dan match_score.
+        Rekomendasi berbasis Content-Based Filtering yang mematuhi filter lokasi, aktivitas,
+        dan kata kunci pencarian (q), dengan fallback eksplisit untuk rentang_harga,
+        deterministic tie-breaking, dan match_score.
         """
         lokasi = str(lokasi).strip() if lokasi is not None else ""
         aktivitas = str(aktivitas).strip() if aktivitas is not None else ""
         rentang_harga = str(rentang_harga).strip() if rentang_harga is not None else ""
+        q = str(q).strip() if q is not None else ""
 
         lokasi = lokasi or None
         aktivitas = aktivitas or None
         rentang_harga = rentang_harga or None
+        q = q or None
 
-        if not lokasi and not aktivitas and not rentang_harga and seed_id is None:
+        if not lokasi and not aktivitas and not rentang_harga and not q and seed_id is None:
             return None
 
         canonical_aktivitas = None
@@ -405,6 +409,7 @@ class RecommenderEngine:
                 "lokasi": lokasi,
                 "aktivitas": canonical_aktivitas or aktivitas,
                 "harga": rentang_harga,
+                "q": q,
             }
 
             if df.empty:
@@ -416,7 +421,7 @@ class RecommenderEngine:
                     "applied_filters": applied_filters,
                 }
 
-            # 1. Hard filter: lokasi & aktivitas (tidak boleh bocor lintas terminal/kategori)
+            # 1. Hard filter: lokasi, aktivitas & kata kunci pencarian
             mask = np.ones(len(df), dtype=bool)
 
             if lokasi:
@@ -437,6 +442,15 @@ class RecommenderEngine:
                 allowed_categories = aktivitas_mapping[canonical_aktivitas]
                 mask &= df["jenis_usaha"].isin(allowed_categories).to_numpy()
 
+            if q:
+                q_pattern = re.escape(q)
+                q_mask = (
+                    df["nama_brand"].astype(str).str.contains(q_pattern, case=False, na=False)
+                    | df["lokasi"].astype(str).str.contains(q_pattern, case=False, na=False)
+                    | df["jenis_usaha"].astype(str).str.contains(q_pattern, case=False, na=False)
+                ).to_numpy()
+                mask &= q_mask
+
             base_positions = np.flatnonzero(mask)
 
             if len(base_positions) == 0:
@@ -444,7 +458,7 @@ class RecommenderEngine:
                     "recommendations": [],
                     "total": 0,
                     "relaxed_filter": False,
-                    "filter_note": "Tidak ada tenant yang sesuai dengan kombinasi filter lokasi dan aktivitas yang dipilih.",
+                    "filter_note": "Tidak ada tenant yang sesuai dengan kombinasi pencarian dan filter yang dipilih.",
                     "applied_filters": applied_filters,
                 }
 
@@ -541,6 +555,60 @@ class RecommenderEngine:
                 "applied_filters": applied_filters,
             }
 
+    def get_similar_tenants(self, tenant_id: int, top_n: int = 4):
+        """
+        Kembalikan top-N tenant paling mirip berdasarkan matriks cosine_sim,
+        mengecualikan tenant asal, dengan deterministic tie-breaking & match_score.
+        """
+        with self._lock:
+            df = self.df
+            cosine_sim = self.cosine_sim
+
+            if df.empty:
+                return None
+
+            seed_matches = np.flatnonzero(df["id"].to_numpy() == int(tenant_id))
+            if len(seed_matches) == 0:
+                return None
+
+            seed_pos = int(seed_matches[0])
+            candidate_positions = np.flatnonzero(np.arange(len(df)) != seed_pos)
+            if len(candidate_positions) == 0:
+                return []
+
+            sim_scores = cosine_sim[seed_pos, candidate_positions]
+            ranked_items = []
+            for pos, sim in zip(candidate_positions, sim_scores):
+                row = df.iloc[int(pos)]
+                sim_val = float(sim) if not np.isnan(sim) else 0.0
+                rating_val = float(row["rating"]) if not pd.isna(row["rating"]) else 0.0
+                review_val = max(0, int(row["total_review"]))
+                tid = int(row["id"])
+                ranked_items.append(
+                    (
+                        -round(sim_val, 6),
+                        -rating_val,
+                        -review_val,
+                        tid,
+                        int(pos),
+                        sim_val,
+                    )
+                )
+
+            ranked_items.sort(key=lambda item: (item[0], item[1], item[2], item[3]))
+            limit = max(1, min(int(top_n), 8))
+            top_items = ranked_items[:limit]
+
+            selected_positions = [item[4] for item in top_items]
+            selected_sims = [item[5] for item in top_items]
+
+            cols = [c for c in TENANT_OUTPUT_COLS if c in df.columns]
+            result_df = df.iloc[selected_positions][cols].copy().reset_index(drop=True)
+            result_df["match_score"] = [
+                round(float(np.clip(s, 0.0, 1.0)) * 100.0, 1) for s in selected_sims
+            ]
+            return result_df.to_dict(orient="records")
+
 
 # Singleton engine yang thread-safe
 engine = RecommenderEngine()
@@ -552,7 +620,7 @@ def reload_engine(force_preprocess: bool = False):
 
 
 def get_recommendations_by_filters(
-    lokasi=None, aktivitas=None, rentang_harga=None, top_n: int = 10, seed_id=None
+    lokasi=None, aktivitas=None, rentang_harga=None, top_n: int = 10, seed_id=None, q=None
 ):
     return engine.get_recommendations_by_filters(
         lokasi=lokasi,
@@ -560,7 +628,12 @@ def get_recommendations_by_filters(
         rentang_harga=rentang_harga,
         top_n=top_n,
         seed_id=seed_id,
+        q=q,
     )
+
+
+def get_similar_tenants(tenant_id: int, top_n: int = 4):
+    return engine.get_similar_tenants(tenant_id=tenant_id, top_n=top_n)
 
 
 def run_clustering():
