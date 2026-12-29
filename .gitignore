@@ -24,8 +24,8 @@ ENV/
 .coverage
 htmlcov/
 *.egg-info/
-dist/
-build/
+/dist/
+/build/
 .ipynb_checkpoints/
 
 # Flask Instance & Local DB
@@ -50,6 +50,7 @@ yarn-error.log*
 !data/processed_tenant_data.csv
 
 data/users.csv
+data/search_logs.csv
 data/data.zip
 data/*.zip
 data/*.rar
@@ -61,23 +62,19 @@ data/*.pkl
 # Artefak model / preprocessing terkompilasi lainnya
 models/*.pkl
 models/*.joblib
-development/terminal/*.npy
-development/terminal/*.pkl
-development/terminal/tenant_preprocessed.csv
 
 # Catatan: Gambar upload tenant runtime di static/images/tenant/ memakai
 # nama unik <slug>-<uuid>.webp. Jangan mengabaikan seluruh folder karena
 # aset gambar bawaan dataset berada di direktori yang sama.
 
 # =============================================================================
-# Development / Scratch / Logs
+# Development / Research / Scratch / Logs
 # =============================================================================
+development/
 *.log
 *.tmp
 *.bak
 catatan.txt
-development/scrap_data/node_modules/
-development/paper/
 AUDIT_REPORT.md
 
 # =============================================================================
