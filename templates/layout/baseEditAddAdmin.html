@@ -1,53 +1,53 @@
 <!doctype html>
-<html lang="en">
+<html lang="id">
 
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Admin Injourney {% block title %}{% endblock %}</title>
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>Admin JTR {% block title %}{% endblock %}</title>
     <link rel="shortcut icon" type="image/png" href="{{ url_for('static', filename='static_admin/images/logos/logo.png') }}" />
-    <link rel="stylesheet" href="{{ url_for('static', filename='static_admin/css/styles.min.css') }}" />
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/loading.css') }}">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css"/>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <!-- Typography: Plus Jakarta Sans (400, 500, 600, 700) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Single Bootstrap 5.3.3 & Bootstrap Icons 1.11.3 -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+
+    <!-- Unified JTR Design System -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/design-tokens.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/jtr-admin.css') }}">
 </head>
 
 <body>
-    <!-- Loading Page Animation -->
-    <div id="loading-page">
-            <div class="logo-container">
-                <img src="{{ url_for('static', filename='images/logo_bagian_1.png') }}" alt="Logo Bagian 1" class="logo-part part-1" />
-                <img src="{{ url_for('static', filename='images/logo_bagian_2.png') }}" alt="Logo Bagian 2" class="logo-part part-2" />
-                <img src="{{ url_for('static', filename='images/logo_bagian_3.png') }}" alt="Logo Bagian 3" class="logo-part part-3" />
-                <img src="{{ url_for('static', filename='images/logo_bagian_4.png') }}" alt="Logo Bagian 4" class="logo-part part-4" />
-            </div>
+    <a href="#form-main-content" class="jtr-skip-link">Langsung ke konten utama</a>
 
-            <div class="loading-text text-center">
-                <h2 class="fw-bold" style="color: #0d6efd;">(Admin JTR)</h2>
-                <h1 class="fw-bold" style="color: #0d6efd;">Admin Juanda Tenant Rekomendasi</h1>
-                <h3 class="text-secondary">Injourney Airport</h3>
-            </div>
-    </div>
-    
-    <div class="body-wrapper">
-        {% include 'partials/headerAdminV2.html' %}
+    <div class="jtr-admin-shell">
+        {% include 'partials/adminSidebar.html' %}
 
-        <div class="container-fluid">
-            <div class="card">
-                {% block content %}
-                {% endblock %}
-            </div>
+        <div class="jtr-admin-main">
+            {% include 'partials/headerAdmin.html' %}
+
+            <main id="form-main-content" class="jtr-admin-content">
+                <div class="container-fluid px-0">
+                    <div class="row justify-content-center">
+                        <div class="col-xl-8 col-lg-10 col-12">
+                            <div class="jtr-panel">
+                                {% block content %}{% endblock %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </main>
         </div>
     </div>
 
-    <script src="{{ url_for('static', filename='static_admin/libs/jquery/dist/jquery.min.js') }}"></script>
-    <script src="{{ url_for('static', filename='static_admin/libs/bootstrap/dist/js/bootstrap.bundle.min.js') }}"></script>
-    <script src="{{ url_for('static', filename='static_admin/libs/simplebar/dist/simplebar.js') }}"></script>
-    <script src="{{ url_for('static', filename='static_admin/js/sidebarmenu.js') }}"></script>
-    <script src="{{ url_for('static', filename='static_admin/js/app.min.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/loading.js') }}"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="{{ url_for('static', filename='js/utils.js') }}"></script>
     {% block scripts %}{% endblock %}
-    <script src="https://cdn.jsdelivr.net/npm/iconify-icon@1.0.8/dist/iconify-icon.min.js"></script>
 </body>
 
 </html>

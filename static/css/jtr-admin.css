@@ -1,0 +1,309 @@
+/* ==========================================================================
+   JTR Admin & Auth Shell Stylesheet
+   Commercial SaaS Console — Bandara Internasional Juanda (InJourney)
+   ========================================================================== */
+
+:root {
+  --jtr-sidebar-width: 260px;
+  --jtr-header-height: 64px;
+}
+
+/* Admin Layout Shell */
+.jtr-admin-shell {
+  min-height: 100vh;
+  display: flex;
+  background-color: var(--jtr-canvas);
+}
+
+/* Sidebar */
+.jtr-sidebar {
+  width: var(--jtr-sidebar-width);
+  background-color: var(--jtr-surface);
+  border-right: 1px solid var(--jtr-border);
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: var(--jtr-z-sidebar);
+  display: flex;
+  flex-direction: column;
+}
+
+.jtr-sidebar-brand {
+  height: var(--jtr-header-height);
+  padding: 0 1.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--jtr-border);
+}
+
+.jtr-brand-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  text-decoration: none;
+  color: var(--jtr-text);
+}
+
+.jtr-brand-logo {
+  height: 32px;
+  width: auto;
+  object-fit: contain;
+}
+
+.jtr-brand-title {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--jtr-primary);
+  line-height: 1.2;
+}
+
+.jtr-brand-sub {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--jtr-text-muted);
+}
+
+.jtr-sidebar-nav {
+  padding: 1rem 0.75rem;
+  flex: 1;
+  overflow-y: auto;
+}
+
+.jtr-nav-group-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--jtr-text-muted);
+  padding: 0.75rem 0.75rem 0.35rem;
+}
+
+.jtr-nav-link {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.625rem 0.85rem;
+  border-radius: var(--jtr-radius-md);
+  color: var(--jtr-text-secondary);
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: none;
+  margin-bottom: 0.2rem;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.jtr-nav-link i {
+  font-size: 1.05rem;
+}
+
+.jtr-nav-link:hover {
+  background-color: var(--jtr-surface-subtle);
+  color: var(--jtr-primary);
+}
+
+.jtr-nav-link.active {
+  background-color: var(--jtr-primary-soft);
+  color: var(--jtr-primary);
+}
+
+/* Main Column */
+.jtr-admin-main {
+  flex: 1;
+  margin-left: var(--jtr-sidebar-width);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Consolidated Sticky Topbar */
+.jtr-admin-header {
+  height: var(--jtr-header-height);
+  background-color: var(--jtr-surface);
+  border-bottom: 1px solid var(--jtr-border);
+  position: sticky;
+  top: 0;
+  z-index: var(--jtr-z-navbar);
+  padding: 0 1.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.jtr-admin-content {
+  padding: 1.5rem;
+  flex: 1;
+}
+
+/* KPI Cards — Clean White Surface, WCAG AA >= 4.5:1 */
+.jtr-kpi-card {
+  background-color: var(--jtr-surface);
+  border: 1px solid var(--jtr-border);
+  border-radius: var(--jtr-radius-lg);
+  padding: 1.25rem 1.35rem;
+  box-shadow: var(--jtr-shadow-xs);
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  height: 100%;
+  border-left: 4px solid var(--jtr-primary);
+}
+
+.jtr-kpi-card.kpi-teal {
+  border-left-color: var(--jtr-accent);
+}
+
+.jtr-kpi-card.kpi-amber {
+  border-left-color: var(--jtr-warning);
+}
+
+.jtr-kpi-card.kpi-sky {
+  border-left-color: var(--jtr-sky);
+}
+
+.jtr-kpi-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--jtr-radius-md);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.35rem;
+  flex-shrink: 0;
+  background-color: var(--jtr-primary-soft);
+  color: var(--jtr-primary);
+}
+
+.jtr-kpi-card.kpi-teal .jtr-kpi-icon {
+  background-color: var(--jtr-accent-soft);
+  color: var(--jtr-accent);
+}
+
+.jtr-kpi-card.kpi-amber .jtr-kpi-icon {
+  background-color: var(--jtr-warning-soft);
+  color: var(--jtr-warning);
+}
+
+.jtr-kpi-card.kpi-sky .jtr-kpi-icon {
+  background-color: var(--jtr-sky-soft);
+  color: var(--jtr-sky);
+}
+
+.jtr-kpi-value {
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--jtr-text);
+  margin: 0;
+}
+
+.jtr-kpi-label {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--jtr-text-secondary);
+  margin: 0.2rem 0 0;
+}
+
+/* Admin Surface Cards & Tables */
+.jtr-panel {
+  background-color: var(--jtr-surface);
+  border: 1px solid var(--jtr-border);
+  border-radius: var(--jtr-radius-lg);
+  box-shadow: var(--jtr-shadow-xs);
+}
+
+.jtr-panel-header {
+  padding: 1.15rem 1.35rem;
+  border-bottom: 1px solid var(--jtr-border);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.jtr-panel-body {
+  padding: 1.35rem;
+}
+
+.jtr-table thead th {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--jtr-text-secondary);
+  background-color: var(--jtr-canvas);
+  border-bottom: 1px solid var(--jtr-border-strong);
+  padding: 0.75rem 0.85rem;
+}
+
+.jtr-table tbody td {
+  padding: 0.75rem 0.85rem;
+  font-size: 0.9rem;
+  color: var(--jtr-text);
+  border-color: var(--jtr-border);
+  vertical-align: middle;
+}
+
+.jtr-pagination .page-link {
+  color: var(--jtr-primary);
+  border-color: var(--jtr-border);
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+
+.jtr-pagination .page-item.active .page-link {
+  background-color: var(--jtr-primary);
+  border-color: var(--jtr-primary);
+  color: #FFFFFF;
+}
+
+.jtr-pagination .page-item.disabled .page-link {
+  color: var(--jtr-text-muted);
+  background-color: var(--jtr-canvas);
+}
+
+/* Auth Shell (Login / Register / 403) */
+.jtr-auth-shell {
+  min-height: 100vh;
+  background-color: var(--jtr-canvas);
+  background-image: radial-gradient(circle at 20% 20%, rgba(11, 60, 116, 0.06) 0, transparent 45%),
+    radial-gradient(circle at 80% 80%, rgba(14, 165, 164, 0.06) 0, transparent 45%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 1rem;
+}
+
+.jtr-auth-card {
+  width: 100%;
+  max-width: 430px;
+  background-color: var(--jtr-surface);
+  border: 1px solid var(--jtr-border);
+  border-top: 4px solid var(--jtr-primary);
+  border-radius: var(--jtr-radius-xl);
+  box-shadow: var(--jtr-shadow-md);
+  padding: 2rem;
+}
+
+/* Responsive Sidebar (Mobile < 992px) */
+@media (max-width: 991.98px) {
+  .jtr-sidebar {
+    display: none;
+  }
+
+  .jtr-admin-main {
+    margin-left: 0;
+  }
+
+  .jtr-admin-header {
+    padding: 0 1rem;
+  }
+
+  .jtr-admin-content {
+    padding: 1rem;
+  }
+}

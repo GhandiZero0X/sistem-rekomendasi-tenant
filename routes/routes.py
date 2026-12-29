@@ -1,254 +1,263 @@
 # routes/routes.py
 import pandas as pd
-import os
-from flask import Blueprint, request, jsonify, render_template, redirect, url_for, session
+from flask import (
+    Blueprint,
+    flash,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
+)
+
+from controllers.algoritmaController import (
+    engine,
+    get_recommendations_by_filters,
+    get_top_recommendation,
+    run_clustering,
+)
+from controllers.authController import approve_user, login, register
+from controllers.dashboardController import (
+    get_admin_dashboard,
+    get_superadmin_dashboard,
+)
 from controllers.datasetController import (
-    get_all_tenants, get_tenant_by_id,
-    add_tenant, add_batch_tenants, update_tenant, 
-    delete_tenant, delete_batch_tenants, download_dataset_csv, download_dataset_excel, download_csv_converted_to_excel
+    add_batch_tenants,
+    add_tenant,
+    delete_batch_tenants,
+    delete_tenant,
+    download_dataset_csv,
+    download_dataset_excel,
+    get_all_tenants,
+    get_tenant_by_id,
+    update_tenant,
 )
-from controllers.algoritmaController import get_recommendations_by_filters, run_clustering, get_top_recommendation
-from controllers.authController import register, login, approve_user
 from controllers.userController import (
-    get_all_users, get_user_by_id, add_user, add_batch_users, update_user, delete_user, delete_batch_users, download_users_csv, download_users_excel
+    add_batch_users,
+    add_user,
+    delete_batch_users,
+    delete_user,
+    download_users_csv,
+    download_users_excel,
+    get_all_users,
+    get_user_by_id,
+    update_user,
 )
-from controllers.dashboardController import get_superadmin_dashboard, get_admin_dashboard
-from utils.jwt_utils import decode_token
-from middlewares.auth_middleware import token_required, role_required
-from werkzeug.utils import secure_filename
+from extensions import limiter
+from middlewares.auth_middleware import role_required, token_required
+from utils.config import get_upload_dir
+from utils.upload_utils import save_validated_image
 
 routes = Blueprint("routes", __name__)
 
-UPLOAD_FOLDER = "static/images/tenant"
-ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "webp"}
 
-def allowed_file(filename):
-    return "." in filename and filename.rsplit(".", 1)[1].lower() in ALLOWED_EXTENSIONS
+# ===== Health Check (Liveness / Readiness) =====
+@routes.route("/health", methods=["GET"])
+def health_check():
+    return jsonify(
+        {
+            "status": "ok",
+            "tenants_loaded": int(len(engine.df)),
+            "clusters_ready": bool(engine.cluster_cache),
+        }
+    ), 200
 
-# ===== Page Frontend =====
-# Home page route
-@routes.route("/")
+
+# ===== Halaman Publik & SSR Admin =====
+@routes.route("/", methods=["GET"])
 def home():
-    # Jalankan clustering
     hasil_cluster = run_clustering()
-
-    # Ambil cluster 1 (populer) dan cluster 0 (baru)
-    cluster_popular = hasil_cluster["all_kmeans"].get(1, pd.DataFrame())
-    cluster_new = hasil_cluster["all_kmeans"].get(0, pd.DataFrame())
-
-    # Ambil rekomendasi top tenant (yang sudah difilter Service & Mahal)
+    cluster_popular = hasil_cluster["clusters"].get("popular", pd.DataFrame())
+    cluster_new = hasil_cluster["clusters"].get("new", pd.DataFrame())
     top_tenant = get_top_recommendation(top_n=10)
 
-    # Kirim semua ke template
+    initial_batch = 8
+    popular_initial = cluster_popular.iloc[:initial_batch].to_dict(orient="records")
+    new_initial = cluster_new.iloc[:initial_batch].to_dict(orient="records")
+
     return render_template(
         "index.html",
         top_tenant=top_tenant.to_dict(orient="records"),
-        cluster_popular=cluster_popular.to_dict(orient="records"),
-        cluster_new=cluster_new.to_dict(orient="records"),
+        cluster_popular=popular_initial,
+        cluster_new=new_initial,
+        popular_total=int(len(cluster_popular)),
+        new_total=int(len(cluster_new)),
+        popular_has_more=len(cluster_popular) > initial_batch,
+        new_has_more=len(cluster_new) > initial_batch,
+        initial_batch=initial_batch,
     )
 
-@routes.route("/test")
-def test(): 
-    return render_template("test.html")
 
-# login page route
 @routes.route("/login", methods=["GET", "POST"])
+@limiter.limit("5 per minute", methods=["POST"])
 def login_page():
     if request.method == "POST":
-        response = login()  # langsung return Flask response
-
-        # Flask response bisa unpack ke (obj, code)
+        response = login()
         if isinstance(response, tuple):
             res_obj, status = response
         else:
             res_obj, status = response, 200
 
-        # Ambil data json dari objek Flask Response
         result = res_obj.get_json()
-
         if "error" in result:
             return jsonify(result), status
 
-        # Simpan token dan role ke session
         session["token"] = result["token"]
         session["role"] = result["role"]
-
-        # Redirect sesuai role
-        if result["role"] == "superadmin":
-            return jsonify({"redirect": url_for("routes.dashboard")})
-        else:
-            return jsonify({"redirect": url_for("routes.dashboard")})
+        return jsonify({"redirect": url_for("routes.dashboard")}), 200
 
     return render_template("pages/login.html")
 
-# logout route
-@routes.route("/logout")
+
+@routes.route("/logout", methods=["POST"])
 def logout():
     session.clear()
     return redirect(url_for("routes.login_page"))
 
-# register page route
-@routes.route("/register")
+
+@routes.route("/register", methods=["GET"])
 def register_page():
     return render_template("pages/register.html")
 
-# dashboard page route
-@routes.route("/dashboard")
+
+@routes.route("/dashboard", methods=["GET"])
 @token_required
-@role_required(["admin","superadmin"])
+@role_required(["admin", "superadmin"])
 def dashboard():
-    total_users = get_all_users()
+    user_role = str(request.user.get("role", "")).lower()
+    is_superadmin = user_role == "superadmin"
+
+    all_users = get_all_users()  # sudah bebas kolom password
     total_tenants = len(get_all_tenants())
-    
-    # hitung berdasarkan role user
-    total_admins = sum(1 for u in total_users if u.get("role") == "admin")
-    total_superadmins = sum(1 for u in total_users if u.get("role") == "superadmin")
-    
+
+    # Admin Aktif hanya menghitung role 'admin' dengan status_approval == 1
+    total_admins = sum(
+        1
+        for u in all_users
+        if u.get("role") == "admin" and int(u.get("status_approval", 0)) == 1
+    )
+    total_pending_users = sum(
+        1 for u in all_users if int(u.get("status_approval", 0)) == 0
+    )
+    total_superadmins = sum(
+        1
+        for u in all_users
+        if u.get("role") == "superadmin" and int(u.get("status_approval", 0)) == 1
+    )
+
+    total_users = all_users if is_superadmin else []
     tenant_recommendasi = get_top_recommendation(top_n=30)
 
-    return render_template("pages/dashboard.html", total_users=total_users, total_tenants=total_tenants,
-                            total_admins=total_admins, total_superadmins=total_superadmins,
-                            tenant_recommendasi=tenant_recommendasi.to_dict(orient="records"))
+    return render_template(
+        "pages/dashboard.html",
+        total_users=total_users,
+        is_superadmin=is_superadmin,
+        total_tenants=total_tenants,
+        total_admins=total_admins,
+        total_pending_users=total_pending_users,
+        total_superadmins=total_superadmins,
+        tenant_recommendasi=tenant_recommendasi.to_dict(orient="records"),
+    )
 
-# user dashboard page route
-@routes.route("/dashboardUser")
+
+@routes.route("/dashboardUser", methods=["GET"])
 @token_required
 @role_required(["superadmin"])
 def user_dashboard():
     users = get_all_users()
     return render_template("pages/dashboardUser.html", users=users)
 
-# download users dataset dalam format CSV
-@routes.route("/download/users/csv", methods=["GET"])
-@token_required
-@role_required(["superadmin"])
-def download_userscsv():
-    return download_users_csv()
 
-# download users dataset dalam format Excel
-@routes.route("/download/users/excel", methods=["GET"])
-@token_required
-@role_required(["superadmin"])
-def download_usersexcel():
-    return download_users_excel()
-
-# tenant dashboard page route
-@routes.route("/dashboardTenant")
+@routes.route("/dashboardTenant", methods=["GET"])
 @token_required
 @role_required(["admin", "superadmin"])
 def tenant_dashboard():
     tenants = get_all_tenants()
     return render_template("pages/dashboardTenant.html", tenants=tenants)
 
-# === Download dataset dalam format CSV ===
-@routes.route("/download/csv", methods=["GET"])
-@token_required
-@role_required(["admin", "superadmin"])
-def download_csv():
-    return download_dataset_csv()
 
-# === Download dataset dalam format Excel ===
-@routes.route("/download/excel", methods=["GET"])
-@token_required
-@role_required(["admin", "superadmin"])
-def download_excel():
-    return download_dataset_excel()
-
-# === Download dataset tenant dalam format CSV di rubah ke Excel ===
-@routes.route("/download/csv-to-excel", methods=["GET"])
-@token_required
-@role_required(["admin", "superadmin"])
-def download_csv_to_excel():
-    return download_csv_converted_to_excel()
-
-# edit tenant page route
 @routes.route("/editTenant", methods=["GET", "POST"])
 @token_required
 @role_required(["admin", "superadmin"])
 def editTenant():
     tenant_id = request.args.get("id", type=int)
 
+    if not tenant_id:
+        flash("ID tenant tidak valid.", "danger")
+        return redirect(url_for("routes.tenant_dashboard"))
+
+    existing_tenant = get_tenant_by_id(tenant_id)
+    if "error" in existing_tenant:
+        flash(existing_tenant["error"], "danger")
+        return redirect(url_for("routes.tenant_dashboard"))
+
     if request.method == "GET":
-        if not tenant_id:
-            return redirect(url_for("routes.tenant_dashboard"))
-
-        # Ambil data tenant berdasarkan ID
-        tenant = get_tenant_by_id(tenant_id)
-        if "error" in tenant:
-            return jsonify(tenant), 404
-
-        return render_template("pages/edit-tenant.html", tenant=tenant)
-
-    # Kalau POST (submit form edit)
-    nama_brand = request.form.get("nama_brand")
-    jenis_usaha = request.form.get("jenis_usaha")
-    lokasi = request.form.get("lokasi")
-    rating = request.form.get("rating")
-    total_review = request.form.get("total_review")
-    rentang_harga = request.form.get("rentang_harga")
-    gambar = request.files.get("gambar")
+        return render_template("pages/edit-tenant.html", tenant=existing_tenant)
 
     update_data = {
-        "nama_brand": nama_brand,
-        "jenis_usaha": jenis_usaha,
-        "lokasi": lokasi,
-        "rating": rating,
-        "total_review": total_review,
-        "rentang_harga": rentang_harga
+        "nama_brand": request.form.get("nama_brand", ""),
+        "jenis_usaha": request.form.get("jenis_usaha", ""),
+        "lokasi": request.form.get("lokasi", ""),
+        "rating": request.form.get("rating", ""),
+        "total_review": request.form.get("total_review", ""),
+        "rentang_harga": request.form.get("rentang_harga", "non_applicable"),
     }
 
-    if gambar and allowed_file(gambar.filename):
-        filename = secure_filename(gambar.filename)
-        save_path = os.path.join(UPLOAD_FOLDER, filename)
-        gambar.save(save_path)
-        update_data["gambar"] = filename
+    gambar = request.files.get("gambar")
+    if gambar and gambar.filename:
+        saved_filename, img_err = save_validated_image(
+            gambar, update_data["nama_brand"] or existing_tenant["nama_brand"], get_upload_dir()
+        )
+        if img_err:
+            flash(img_err, "danger")
+            merged = {**existing_tenant, **update_data}
+            return render_template("pages/edit-tenant.html", tenant=merged), 400
+        update_data["gambar"] = saved_filename
 
     result = update_tenant(tenant_id, update_data)
-
     if "error" in result:
-        return jsonify(result), 400
+        flash(result["error"], "danger")
+        merged = {**existing_tenant, **update_data}
+        return render_template("pages/edit-tenant.html", tenant=merged), 400
 
+    flash(result["success"], "success")
     return redirect(url_for("routes.tenant_dashboard"))
 
-# add tenant page route
+
 @routes.route("/addTenant", methods=["GET", "POST"])
 @token_required
 @role_required(["admin", "superadmin"])
 def addTenant():
     if request.method == "POST":
-        nama_brand = request.form.get("nama_brand")
-        jenis_usaha = request.form.get("jenis_usaha")
-        lokasi = request.form.get("lokasi")
-        rating = request.form.get("rating")
-        total_review = request.form.get("total_review")
-        rentang_harga = request.form.get("rentang_harga")
-        gambar = request.files.get("gambar")
-
-        if not nama_brand or not jenis_usaha:
-            return jsonify({"error": "Nama brand dan jenis usaha wajib diisi"}), 400
-
-        filename = None
-        if gambar and allowed_file(gambar.filename):
-            filename = secure_filename(gambar.filename)
-            save_path = os.path.join(UPLOAD_FOLDER, filename)
-            gambar.save(save_path)
-        else:
-            return jsonify({"error": "Format gambar tidak valid"}), 400
-
-        tenant_data = {
-            "nama_brand": nama_brand,
-            "jenis_usaha": jenis_usaha,
-            "lokasi": lokasi,
-            "rating": rating,
-            "total_review": total_review,
-            "rentang_harga": rentang_harga,
-            "gambar": filename  # hanya nama file
+        form_data = {
+            "nama_brand": request.form.get("nama_brand", ""),
+            "jenis_usaha": request.form.get("jenis_usaha", ""),
+            "lokasi": request.form.get("lokasi", ""),
+            "rating": request.form.get("rating", ""),
+            "total_review": request.form.get("total_review", ""),
+            "rentang_harga": request.form.get("rentang_harga", "non_applicable"),
         }
 
-        add_tenant(tenant_data)
+        gambar = request.files.get("gambar")
+        saved_filename, img_err = save_validated_image(
+            gambar, form_data["nama_brand"], get_upload_dir()
+        )
+        if img_err:
+            flash(img_err, "danger")
+            return render_template("pages/add-tenant.html", form_data=form_data), 400
+
+        form_data["gambar"] = saved_filename
+        result = add_tenant(form_data)
+        if "error" in result:
+            flash(result["error"], "danger")
+            return render_template("pages/add-tenant.html", form_data=form_data), 400
+
+        flash(result["success"], "success")
         return redirect(url_for("routes.tenant_dashboard"))
 
-    return render_template("pages/add-tenant.html")
+    return render_template("pages/add-tenant.html", form_data={})
+
 
 @routes.route("/editUser", methods=["GET", "POST"])
 @token_required
@@ -256,229 +265,303 @@ def addTenant():
 def editUser():
     user_id = request.args.get("id", type=int)
 
-    # Validasi ID
     if not user_id:
+        flash("ID user tidak valid.", "danger")
+        return redirect(url_for("routes.user_dashboard"))
+
+    existing_user = get_user_by_id(user_id)
+    if "error" in existing_user:
+        flash(existing_user["error"], "danger")
         return redirect(url_for("routes.user_dashboard"))
 
     if request.method == "GET":
-        # Ambil data user
-        user = get_user_by_id(user_id)
-        if "error" in user:
-            return jsonify(user), 404
+        return render_template("pages/edit-user.html", user=existing_user)
 
-        return render_template("pages/edit-user.html", user=user)
+    status = request.form.get("statusApproval")
+    if status == "disetujui":
+        status_value = 1
+    elif status == "menunggu":
+        status_value = 0
+    else:
+        status_value = existing_user.get("status_approval", 0)
 
-    elif request.method == "POST":
-        username = request.form.get("username")
-        password = request.form.get("password")
-        role = request.form.get("roleUser")
-        status = request.form.get("statusApproval")
+    update_data = {
+        "username": request.form.get("username", ""),
+        "password": request.form.get("password", ""),
+        "role": request.form.get("roleUser", ""),
+        "status_approval": status_value,
+    }
 
-        # Mapping status ke angka
-        if status == "disetujui":
-            status_value = 1
-        elif status == "menunggu":
-            status_value = 0
-        else:
-            status_value = None
-
-        update_data = {
-            "username": username,
-            "password": password,
-            "role": role,
+    result = update_user(user_id, update_data)
+    if "error" in result:
+        flash(result["error"], "danger")
+        merged = {
+            **existing_user,
+            "username": update_data["username"] or existing_user["username"],
+            "role": update_data["role"] or existing_user["role"],
             "status_approval": status_value,
         }
+        return render_template("pages/edit-user.html", user=merged), 400
 
-        result = update_user(user_id, update_data)
-        if "error" in result:
-            return jsonify(result), 400
+    flash(result["success"], "success")
+    return redirect(url_for("routes.user_dashboard"))
 
-        # Sukses redirect ke dashboard
-        return redirect(url_for("routes.user_dashboard"))
 
-# Add User (hanya superadmin)
 @routes.route("/addUser", methods=["GET", "POST"])
 @token_required
 @role_required("superadmin")
 def addUser():
     if request.method == "POST":
-        username = request.form.get("username")
-        password = request.form.get("password")
-        role = request.form.get("roleUser")
-        # Validasi field
-        if not username or not password or not role:
-            return jsonify({"error": "Semua field harus diisi"}), 400
-        # Buat dictionary untuk dikirim ke controller
-        user_data = {
-            "username": username,
-            "password": password,
-            "role": role,
+        form_data = {
+            "username": request.form.get("username", ""),
+            "password": request.form.get("password", ""),
+            "role": request.form.get("roleUser", ""),
         }
-        # Simpan lewat controller
-        result = add_user(user_data)
-
+        result = add_user(form_data)
         if "error" in result:
-            return jsonify(result), 400
+            flash(result["error"], "danger")
+            return (
+                render_template(
+                    "pages/add-user.html",
+                    form_data={
+                        "username": form_data["username"],
+                        "role": form_data["role"],
+                    },
+                ),
+                400,
+            )
 
+        flash(result["success"], "success")
         return redirect(url_for("routes.user_dashboard"))
-    return render_template("pages/add-user.html")
 
-# ===== API Test Postman =====
-# ===== Page Auth : admin dan superadmin =====
-# Register admin baru
+    return render_template("pages/add-user.html", form_data={})
+
+
+# ===== API v1: Auth =====
+@routes.route("/api/v1/auth/register", methods=["POST"])
 @routes.route("/register", methods=["POST"])
+@limiter.limit("5 per minute")
 def register_route():
     return register()
 
-# Login admin dan superadmin
-@routes.route("/login", methods=["POST"])
-def login_route():
+
+@routes.route("/api/v1/auth/login", methods=["POST"])
+@limiter.limit("5 per minute")
+def api_login_route():
     return login()
 
-# Cek login admin dan superadmin postman DENGAN MENGELUARKAN TOKEN DAN ROLENYA
-@routes.route("/checklogin", methods=["POST"])
-def check_login_route():
-    return login()
 
-# Approve akun admin oleh superadmin
-@routes.route("/approve/<int:user_id>", methods=["PUT"])
+@routes.route("/api/v1/auth/approve/<int:user_id>", methods=["PUT"])
 @token_required
 @role_required("superadmin")
 def approve_route(user_id):
     return approve_user(user_id)
 
-# ===== Page dashboard =====
+
+# ===== API v1: Dashboard Analytics =====
+@routes.route("/api/v1/admin/stats", methods=["GET"])
 @routes.route("/admin", methods=["GET"])
 @token_required
-def dashboard_test():
-    auth_header = request.headers.get("Authorization")
-    token = auth_header.replace("Bearer ", "")
-    decoded = decode_token(token)
-    user_role = decoded.get("role")
-
+@role_required(["admin", "superadmin"])
+def api_admin_stats():
+    user_role = str(request.user.get("role", "")).lower()
     if user_role == "superadmin":
-        return jsonify(get_superadmin_dashboard())
-    elif user_role == "admin":
-        return jsonify(get_admin_dashboard())
-    else:
-        return jsonify({"error": "Unauthorized access"}), 403
+        return jsonify(get_superadmin_dashboard()), 200
+    return jsonify(get_admin_dashboard()), 200
 
-# ===== Page CRUD USER : dataset user =====
-# Menampilkan semua user
-@routes.route("/usersAll", methods=["GET"])
+
+# ===== API v1: CRUD User & Export =====
+@routes.route("/api/v1/users", methods=["GET"])
 @token_required
 @role_required("superadmin")
-def users():
-    return jsonify(get_all_users())
+def api_users_list():
+    return jsonify(get_all_users()), 200
 
-# Menampilkan satuan user by id
-@routes.route("/userGet/<int:user_id>", methods=["GET"])
+
+@routes.route("/api/v1/users/<int:user_id>", methods=["GET"])
 @token_required
 @role_required("superadmin")
-def user_by_id(user_id):
-    return jsonify(get_user_by_id(user_id))
+def api_user_detail(user_id):
+    res = get_user_by_id(user_id)
+    return jsonify(res), (404 if "error" in res else 200)
 
-# menambahkan satu user
-@routes.route("/userAdd", methods=["POST"])
+
+@routes.route("/api/v1/users", methods=["POST"])
 @token_required
 @role_required("superadmin")
-def user_add():
-    data = request.get_json()
-    return jsonify(add_user(data))
+def api_user_create():
+    data = request.get_json(silent=True)
+    res = add_user(data)
+    return jsonify(res), (400 if "error" in res else 201)
 
-# menambahkan batch user
-@routes.route("/users/batch", methods=["POST"])
+
+@routes.route("/api/v1/users/batch", methods=["POST"])
 @token_required
 @role_required("superadmin")
-def user_add_batch():
-    data = request.get_json()
-    return jsonify(add_batch_users(data))
+def api_user_create_batch():
+    data = request.get_json(silent=True)
+    res = add_batch_users(data)
+    return jsonify(res), (400 if "error" in res else 201)
 
-# merubah data user berdasarkan id
-@routes.route("/userPut/<int:user_id>", methods=["PUT"])
+
+@routes.route("/api/v1/users/<int:user_id>", methods=["PUT"])
 @token_required
 @role_required("superadmin")
-def user_update(user_id):
-    data = request.get_json()
-    return jsonify(update_user(user_id, data))
+def api_user_update(user_id):
+    data = request.get_json(silent=True)
+    res = update_user(user_id, data)
+    return jsonify(res), (400 if "error" in res else 200)
 
-# menghapus user berdasarkan id
-@routes.route("/userDelete/<int:user_id>", methods=["DELETE"])
+
+@routes.route("/api/v1/users/<int:user_id>", methods=["DELETE"])
 @token_required
 @role_required("superadmin")
-def user_delete(user_id):
-    return jsonify(delete_user(user_id))
+def api_user_delete(user_id):
+    res = delete_user(user_id)
+    return jsonify(res), (404 if "error" in res else 200)
 
-# menghapus batch user
-@routes.route("/users/batch", methods=["DELETE"])
+
+@routes.route("/api/v1/users/batch", methods=["DELETE"])
 @token_required
 @role_required("superadmin")
-def user_delete_batch():
-    data = request.get_json()
-    return jsonify(delete_batch_users(data))
+def api_user_delete_batch():
+    data = request.get_json(silent=True)
+    res = delete_batch_users(data)
+    return jsonify(res), (400 if "error" in res else 200)
 
-# ===== Page CRUD TENANT : dataset tenant =====
-# Menampilkan semua tenant
-@routes.route("/tenants", methods=["GET"])
+
+@routes.route("/api/v1/users/export/csv", methods=["GET"])
+@routes.route("/download/users/csv", methods=["GET"])
+@token_required
+@role_required(["superadmin"])
+def api_export_users_csv():
+    return download_users_csv()
+
+
+@routes.route("/api/v1/users/export/excel", methods=["GET"])
+@routes.route("/download/users/excel", methods=["GET"])
+@token_required
+@role_required(["superadmin"])
+def api_export_users_excel():
+    return download_users_excel()
+
+
+# ===== API v1: CRUD Tenant & Export =====
+@routes.route("/api/v1/tenants", methods=["GET"])
 @token_required
 @role_required(["admin", "superadmin"])
-def tenants():
-    return jsonify(get_all_tenants())
+def api_tenants_list():
+    return jsonify(get_all_tenants()), 200
 
-# Menampilkan satu tenant berdasarkan ID
-@routes.route("/tenant/<int:tenant_id>", methods=["GET"])
+
+@routes.route("/api/v1/tenants/<int:tenant_id>", methods=["GET"])
 @token_required
 @role_required(["admin", "superadmin"])
-def tenant_by_id(tenant_id):
-    return jsonify(get_tenant_by_id(tenant_id))
+def api_tenant_detail(tenant_id):
+    res = get_tenant_by_id(tenant_id)
+    return jsonify(res), (404 if "error" in res else 200)
 
-# Menambah satu tenant
-@routes.route("/tenantAdd", methods=["POST"])
+
+@routes.route("/api/v1/tenants", methods=["POST"])
 @token_required
 @role_required(["admin", "superadmin"])
-def tenant_add():
-    data = request.get_json()
-    return jsonify(add_tenant(data))
+def api_tenant_create():
+    data = request.get_json(silent=True)
+    res = add_tenant(data)
+    return jsonify(res), (400 if "error" in res else 201)
 
-# Menambah banyak tenant sekaligus
-@routes.route("/tenants/batch", methods=["POST"])
+
+@routes.route("/api/v1/tenants/batch", methods=["POST"])
 @token_required
 @role_required(["admin", "superadmin"])
-def tenant_add_batch():
-    data = request.get_json()
-    return jsonify(add_batch_tenants(data))
+def api_tenant_create_batch():
+    data = request.get_json(silent=True)
+    res = add_batch_tenants(data)
+    return jsonify(res), (400 if "error" in res else 201)
 
-# Merubah data tenant berdasarkan ID
-@routes.route("/tenantPut/<int:tenant_id>", methods=["PUT"])
+
+@routes.route("/api/v1/tenants/<int:tenant_id>", methods=["PUT"])
 @token_required
 @role_required(["admin", "superadmin"])
-def tenant_update(tenant_id):
-    data = request.get_json()
-    return jsonify(update_tenant(tenant_id, data))
+def api_tenant_update(tenant_id):
+    data = request.get_json(silent=True)
+    res = update_tenant(tenant_id, data)
+    return jsonify(res), (400 if "error" in res else 200)
 
-# Hapus tenant berdasarkan ID
-@routes.route("/tenantDelete/<int:tenant_id>", methods=["DELETE"])
+
+@routes.route("/api/v1/tenants/<int:tenant_id>", methods=["DELETE"])
 @token_required
 @role_required(["admin", "superadmin"])
-def tenant_delete(tenant_id):
-    return jsonify(delete_tenant(tenant_id))
+def api_tenant_delete(tenant_id):
+    res = delete_tenant(tenant_id)
+    return jsonify(res), (404 if "error" in res else 200)
 
-# Hapus banyak tenant sekaligus
-@routes.route("/tenants/batch", methods=["DELETE"])
+
+@routes.route("/api/v1/tenants/batch", methods=["DELETE"])
 @token_required
 @role_required(["admin", "superadmin"])
-def tenant_delete_batch():
-    data = request.get_json()
-    return jsonify(delete_batch_tenants(data))
+def api_tenant_delete_batch():
+    data = request.get_json(silent=True)
+    res = delete_batch_tenants(data)
+    return jsonify(res), (400 if "error" in res else 200)
 
-# ===== Page HOME REKOMENDASI : API ENDUSER =====
-# rekomendasi top 10 tenant berdasarkan rating dan jumlah rating tenant
+
+@routes.route("/api/v1/tenants/export/csv", methods=["GET"])
+@routes.route("/download/csv", methods=["GET"])
+@token_required
+@role_required(["admin", "superadmin"])
+def api_export_tenants_csv():
+    return download_dataset_csv()
+
+
+@routes.route("/api/v1/tenants/export/excel", methods=["GET"])
+@routes.route("/download/excel", methods=["GET"])
+@token_required
+@role_required(["admin", "superadmin"])
+def api_export_tenants_excel():
+    return download_dataset_excel()
+
+
+# ===== API v1: Rekomendasi, Direktori Publik & Clustering =====
+@routes.route("/api/v1/tenants/public", methods=["GET"])
+def api_public_tenants():
+    section = (request.args.get("section") or "popular").strip().lower()
+    if section not in ("popular", "new"):
+        return jsonify({"error": "Parameter section harus 'popular' atau 'new'."}), 400
+
+    page = max(1, request.args.get("page", default=1, type=int))
+    per_page = min(24, max(1, request.args.get("per_page", default=8, type=int)))
+
+    hasil_cluster = run_clustering()
+    df_section = hasil_cluster["clusters"].get(section, pd.DataFrame())
+    total = int(len(df_section))
+    start = (page - 1) * per_page
+    end = start + per_page
+    items = df_section.iloc[start:end].to_dict(orient="records")
+
+    return (
+        jsonify(
+            {
+                "section": section,
+                "page": page,
+                "per_page": per_page,
+                "total": total,
+                "has_more": end < total,
+                "items": items,
+            }
+        ),
+        200,
+    )
+
+
+@routes.route("/api/v1/tenants/top", methods=["GET"])
 @routes.route("/toptenants", methods=["GET"])
 def top_tenants():
-    from controllers.algoritmaController import get_top_recommendation
     hasil = get_top_recommendation(top_n=10)
-    return jsonify(hasil.to_dict(orient="records"))
+    return jsonify(hasil.to_dict(orient="records")), 200
 
+
+@routes.route("/api/v1/recommendations", methods=["GET"])
 @routes.route("/recommend", methods=["GET"])
 def recommend():
     lokasi = request.args.get("lokasi")
@@ -487,14 +570,28 @@ def recommend():
     hasil = get_recommendations_by_filters(lokasi, aktivitas, harga, top_n=30)
 
     if hasil is None:
-        return jsonify({"error": "Minimal isi salah satu filter (lokasi / aktivitas / harga)."}), 400
+        return (
+            jsonify(
+                {"error": "Minimal isi salah satu filter (lokasi / aktivitas / harga)."}
+            ),
+            400,
+        )
     if isinstance(hasil, str):
         return jsonify({"error": hasil}), 400
-    return jsonify(hasil.to_dict(orient="records"))
+    return jsonify(hasil), 200
 
-# clustering
+
+@routes.route("/api/v1/clustering", methods=["GET"])
 @routes.route("/clustering", methods=["GET"])
 def clustering():
     hasil = run_clustering()
-    hasil["all_kmeans"] = {str(k): v.to_dict(orient="records") for k, v in hasil["all_kmeans"].items()}
-    return jsonify(hasil)
+    response_payload = {
+        "kmeans_eval": hasil["kmeans_eval"],
+        "clusters": {
+            str(k): v.to_dict(orient="records") for k, v in hasil["clusters"].items()
+        },
+        "all_kmeans": {
+            str(k): v.to_dict(orient="records") for k, v in hasil["all_kmeans"].items()
+        },
+    }
+    return jsonify(response_payload), 200

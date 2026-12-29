@@ -1,34 +1,42 @@
 # controllers/algoritmaController.py
-# cek jika menggunakan terminal langsung
-import sys, os
+import os
+import re
+import sys
+import threading
+
+os.environ.setdefault("LOKY_MAX_CPU_COUNT", str(max(1, (os.cpu_count() or 4) // 2)))
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import pandas as pd
-import numpy as np
-from sklearn.cluster import KMeans
-from sklearn.metrics import silhouette_score, calinski_harabasz_score, davies_bouldin_score
-from sklearn.metrics.pairwise import cosine_similarity
 import joblib
-import os
-import random
+import numpy as np
+import pandas as pd
+from sklearn.cluster import KMeans
+from sklearn.metrics import (
+    calinski_harabasz_score,
+    davies_bouldin_score,
+    silhouette_score,
+)
+from sklearn.metrics.pairwise import cosine_similarity
+
 from controllers.dataController import load_dataset
+from services.preprocessing import _PREPROCESS_LOCK, extract_terminal, normalize_location
+from utils.config import get_data_dir
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DATA_DIR = os.path.join(BASE_DIR, "../data")
+DATA_DIR = get_data_dir()
 
-# Load dataset (auto cek + update kalau ada perubahan)
-df = load_dataset()
-content_features = np.load(os.path.join(DATA_DIR, "content_features.npy"))
-encoder = joblib.load(os.path.join(DATA_DIR, "encoder.pkl"))
-scaler = joblib.load(os.path.join(DATA_DIR, "scaler.pkl"))
+TENANT_OUTPUT_COLS = [
+    "id",
+    "nama_brand",
+    "jenis_usaha",
+    "lokasi",
+    "terminal",
+    "rating",
+    "total_review",
+    "rentang_harga",
+    "gambar",
+]
 
-# Normalisasi lokasi → terminal
-df["terminal"] = df["lokasi"].str.extract(r"(Terminal\s*\d)", expand=False).fillna("Unknown")
-df["terminal"] = df["terminal"].str.replace("Terminal ", "T")
-
-# Content-Based Filtering
-# Mapping bobot per fitur
-weight_mapping = {
+WEIGHT_MAPPING = {
     "jenis_usaha": 2.0,
     "lokasi": 1.5,
     "rentang_harga": 1.0,
@@ -36,208 +44,528 @@ weight_mapping = {
     "total_review": 1.5,
 }
 
-# Ambil jumlah kolom hasil encoding
-feature_weights = []
-for i, cats in enumerate(encoder.categories_):
-    if i == 0:  # jenis_usaha
-        feature_weights.extend([weight_mapping["jenis_usaha"]] * len(cats))
-    elif i == 1:  # lokasi
-        feature_weights.extend([weight_mapping["lokasi"]] * len(cats))
-    elif i == 2:  # rentang_harga
-        feature_weights.extend([weight_mapping["rentang_harga"]] * len(cats))
-
-# Tambahkan bobot untuk fitur numerik
-feature_weights.extend([weight_mapping["rating"]])       # rating
-feature_weights.extend([weight_mapping["total_review"]]) # total_review
-feature_weights = np.array(feature_weights)
-
-# Safety check
-assert feature_weights.shape[0] == content_features.shape[1], \
-    f"Mismatch: weights {feature_weights.shape[0]} vs features {content_features.shape[1]}"
-
-# Terapkan bobot ke content features
-weighted_features = content_features * feature_weights
-cosine_sim = cosine_similarity(weighted_features)
-# cosine_sim = cosine_similarity(content_features)
-
 aktivitas_mapping = {
     "Belanja": ["Retail", "Event & Promotion", "Fashion", "Shop"],
-    "Makanan": ["Food & Beverage", "Event & Promotion", "Restaurant", "Cafe", "Dining", "Lounge"],
-    "Service": ["Services", "Bank", "ATM", "Financial"]
+    "Makanan": [
+        "Food & Beverage",
+        "Event & Promotion",
+        "Restaurant",
+        "Cafe",
+        "Dining",
+        "Lounge",
+    ],
+    "Service": ["Services", "Bank", "ATM", "Financial"],
 }
 
-# fungsi rekomendasi dengan filter lokasi, aktivitas, dan rentang harga
-def get_recommendations_by_filters(lokasi=None, aktivitas=None, rentang_harga=None, top_n=10):
-    if not lokasi and not aktivitas and not rentang_harga:
-        return None
+_AKTIVITAS_LOOKUP = {k.lower(): k for k in aktivitas_mapping}
 
-    filtered_df = df.copy()
-    if lokasi:
-        filtered_df = filtered_df[filtered_df["terminal"].str.contains(lokasi, case=False, na=False)]
-    if aktivitas:
-        if aktivitas not in aktivitas_mapping:
-            return f"Aktivitas {aktivitas} tidak dikenali!"
-        filtered_df = filtered_df[filtered_df["jenis_usaha"].isin(aktivitas_mapping[aktivitas])]
-    if rentang_harga:
-        sub_df = filtered_df[filtered_df["rentang_harga"].str.lower() == rentang_harga.lower()]
-        if not sub_df.empty:
-            filtered_df = sub_df
 
-    if filtered_df.empty:
-        return "⚠️ Tidak ada tenant sesuai filter yang diberikan."
+class RecommenderEngine:
+    """Thread-safe ML Recommender & Clustering Engine dengan reload otomatis."""
 
-    # Sampling tenant awal berdasarkan popularitas
-    weights = filtered_df["total_review"] + 1
-    idx = random.choices(filtered_df.index.tolist(), weights=weights, k=1)[0]
-    # idx = filtered_df.sort_values(by="total_review", ascending=False).index[0]
+    def __init__(self):
+        self._lock = threading.RLock()
+        self.df = pd.DataFrame(columns=TENANT_OUTPUT_COLS)
+        self.content_features = np.empty((0, 0), dtype=float)
+        self.encoder = None
+        self.scaler = None
+        self.weighted_features = np.empty((0, 0), dtype=float)
+        self.cosine_sim = np.empty((0, 0), dtype=float)
+        self.cluster_cache = self._empty_cluster_result()
+        self.reload(force_preprocess=False)
 
-    # Hitung similarity berdasarkan weighted cosine
-    sim_scores = cosine_sim[idx]
+    @staticmethod
+    def _empty_cluster_result():
+        empty_df = pd.DataFrame(columns=TENANT_OUTPUT_COLS)
+        return {
+            "kmeans_eval": {
+                "Silhouette": None,
+                "Calinski-Harabasz": None,
+                "Davies-Bouldin": None,
+            },
+            "clusters": {
+                "popular": empty_df.copy(),
+                "new": empty_df.copy(),
+            },
+            "all_kmeans": {
+                "popular": empty_df.copy(),
+                "new": empty_df.copy(),
+            },
+        }
 
-    # Urutkan tenant berdasarkan skor similarity
-    similar_indices = sim_scores.argsort()[::-1][1:top_n+1]
+    def reload(self, force_preprocess: bool = False):
+        """Muat ulang dataset, fitur, matriks similarity, dan cache clustering."""
+        with _PREPROCESS_LOCK, self._lock:
+            df = load_dataset(force_preprocess=force_preprocess)
 
-    return df.loc[similar_indices, ["id", "nama_brand", "jenis_usaha", "lokasi",
-                                    "rating", "total_review", "rentang_harga", "gambar"]]
+            if df.empty:
+                self.df = pd.DataFrame(columns=TENANT_OUTPUT_COLS)
+                self.content_features = np.empty((0, 0), dtype=float)
+                self.encoder = None
+                self.scaler = None
+                self.weighted_features = np.empty((0, 0), dtype=float)
+                self.cosine_sim = np.empty((0, 0), dtype=float)
+                self.cluster_cache = self._empty_cluster_result()
+                return
 
-def run_clustering():
-    """Jalankan clustering KMeans & Spectral"""
-    X = df[["rating", "total_review"]].copy()
-    X["total_review"] = np.log1p(X["total_review"])  # stabilisasi distribusi
+            df = df.copy().reset_index(drop=True)
+            df["lokasi"] = df["lokasi"].apply(normalize_location)
+            df["terminal"] = df["lokasi"].apply(extract_terminal)
+            df["rating"] = pd.to_numeric(df["rating"], errors="coerce").fillna(0.0)
+            df["total_review"] = (
+                pd.to_numeric(df["total_review"], errors="coerce")
+                .fillna(0)
+                .clip(lower=0)
+                .astype(int)
+            )
+            df["rentang_harga"] = (
+                df["rentang_harga"].fillna("non_applicable").astype(str).str.strip()
+            )
+            df["id"] = pd.to_numeric(df["id"], errors="coerce").fillna(0).astype(int)
 
-    # --- KMeans ---
-    kmeans = KMeans(n_clusters=2, random_state=0, n_init=50)
-    df["cluster_kmeans"] = kmeans.fit_predict(X)
+            data_dir = get_data_dir()
+            content_features = np.load(os.path.join(data_dir, "content_features.npy"))
+            encoder = joblib.load(os.path.join(data_dir, "encoder.pkl"))
+            scaler = joblib.load(os.path.join(data_dir, "scaler.pkl"))
 
-    all_kmeans = {}
-    kmeans_eval = { 
-        "Silhouette": silhouette_score(X, df["cluster_kmeans"]),
-        "Calinski-Harabasz": calinski_harabasz_score(X, df["cluster_kmeans"]),
-        "Davies-Bouldin": davies_bouldin_score(X, df["cluster_kmeans"]),
-    }  
-    
-    for cluster_id in sorted(df["cluster_kmeans"].unique()):
-        all_kmeans[cluster_id] = df[df["cluster_kmeans"] == cluster_id][
-            ["id", "nama_brand", "jenis_usaha", "lokasi", "rating", "total_review", "rentang_harga", "gambar"]
-        ].sort_values(by="total_review", ascending=False)
+            # Jika dimensi tidak cocok (misalnya ada perubahan file eksternal), paksa preprocess ulang
+            if (
+                encoder is None
+                or content_features.ndim != 2
+                or content_features.shape[0] != len(df)
+            ):
+                df = load_dataset(force_preprocess=True).copy().reset_index(drop=True)
+                df["lokasi"] = df["lokasi"].apply(normalize_location)
+                df["terminal"] = df["lokasi"].apply(extract_terminal)
+                df["rating"] = pd.to_numeric(df["rating"], errors="coerce").fillna(0.0)
+                df["total_review"] = (
+                    pd.to_numeric(df["total_review"], errors="coerce")
+                    .fillna(0)
+                    .clip(lower=0)
+                    .astype(int)
+                )
+                df["rentang_harga"] = (
+                    df["rentang_harga"].fillna("non_applicable").astype(str).str.strip()
+                )
+                df["id"] = pd.to_numeric(df["id"], errors="coerce").fillna(0).astype(int)
+                content_features = np.load(os.path.join(DATA_DIR, "content_features.npy"))
+                encoder = joblib.load(os.path.join(DATA_DIR, "encoder.pkl"))
+                scaler = joblib.load(os.path.join(DATA_DIR, "scaler.pkl"))
 
-    return {
-        "kmeans_eval": kmeans_eval,
-        "all_kmeans": all_kmeans,
-    }
+            feature_weights = []
+            for i, cats in enumerate(encoder.categories_):
+                if i == 0:  # jenis_usaha
+                    feature_weights.extend([WEIGHT_MAPPING["jenis_usaha"]] * len(cats))
+                elif i == 1:  # lokasi
+                    feature_weights.extend([WEIGHT_MAPPING["lokasi"]] * len(cats))
+                elif i == 2:  # rentang_harga
+                    feature_weights.extend([WEIGHT_MAPPING["rentang_harga"]] * len(cats))
 
-cluster_cache = run_clustering()
-# rekomendasi top 10 tenant berdasarkan rating dan jumlah rating tenant
-def get_top_recommendation(top_n=10):
-    """
-    Ambil top tenant dinamis dari cluster yang telah di buat sebelumnya,
-    dengan variasi acak pada skor agar hasil berganti-ganti tiap kali dipanggil.
-    """
-    global cluster_cache
+            feature_weights.append(WEIGHT_MAPPING["rating"])
+            feature_weights.append(WEIGHT_MAPPING["total_review"])
+            feature_weights = np.array(feature_weights, dtype=float)
 
-    # Pastikan cache sudah ada atau regenerate kalau belum
-    if "all_kmeans" not in cluster_cache:
-        cluster_cache = run_clustering()
+            if feature_weights.shape[0] != content_features.shape[1]:
+                raise ValueError(
+                    f"Mismatch: weights {feature_weights.shape[0]} vs features {content_features.shape[1]}"
+                )
 
-    # Ambil tenant dari cluster
-    df_popular = cluster_cache["all_kmeans"].get(1, pd.DataFrame())
+            weighted_features = content_features * feature_weights
+            cosine_sim = cosine_similarity(weighted_features)
 
-    # Kalau cluster kosong, return kosong
-    if df_popular.empty:
-        return pd.DataFrame(columns=[
-            "id", "nama_brand", "jenis_usaha", "lokasi",
-            "rating", "total_review", "rentang_harga", "gambar"
-        ])
+            self.df = df
+            self.content_features = content_features
+            self.encoder = encoder
+            self.scaler = scaler
+            self.weighted_features = weighted_features
+            self.cosine_sim = cosine_sim
+            self.cluster_cache = self._compute_clustering()
 
-    # Filter agar tidak termasuk kategori Service dan memiliki rentang harga mahal
-    df_filtered = df_popular[
-        (~df_popular["jenis_usaha"].str.contains("Service", case=False, na=False)) &
-        (~df_popular["rentang_harga"].str.lower().eq("mahal"))
-    ].copy()
+    def _compute_clustering(self):
+        """
+        Jalankan KMeans clustering sekali saat load/reload dan tentukan label semantik
+        'popular' vs 'new' secara deterministik berdasarkan rata-rata total_review.
+        """
+        df = self.df
+        if df.empty:
+            return self._empty_cluster_result()
 
-    # Kalau setelah filter kosong, fallback pakai df_popular lagi
-    if df_filtered.empty:
-        df_filtered = df_popular.copy()
+        cols = [c for c in TENANT_OUTPUT_COLS if c in df.columns]
 
-    # Hitung skor gabungan
-    df_filtered["score"] = df_filtered["rating"] * np.log1p(df_filtered["total_review"])
+        # Guard aman jika jumlah data < 2
+        if len(df) < 2:
+            popular_df = df[cols].sort_values(
+                by=["total_review", "rating", "id"],
+                ascending=[False, False, True],
+            ).reset_index(drop=True)
+            empty_df = pd.DataFrame(columns=cols)
+            return {
+                "kmeans_eval": {
+                    "Silhouette": None,
+                    "Calinski-Harabasz": None,
+                    "Davies-Bouldin": None,
+                },
+                "clusters": {
+                    "popular": popular_df,
+                    "new": empty_df,
+                },
+                "all_kmeans": {
+                    "popular": popular_df,
+                    "new": empty_df,
+                },
+            }
 
-    # Tambahkan noise acak kecil agar hasilnya dinamis
-    np.random.seed(None)  # biar benar-benar random tiap panggilan
-    random_noise = np.random.uniform(0.9, 1.1, size=len(df_filtered))
-    df_filtered["score_randomized"] = df_filtered["score"] * random_noise
+        X = pd.DataFrame(
+            {
+                "rating": pd.to_numeric(df["rating"], errors="coerce").fillna(0.0),
+                "total_review": np.log1p(
+                    pd.to_numeric(df["total_review"], errors="coerce")
+                    .fillna(0)
+                    .clip(lower=0)
+                ),
+            }
+        )
 
-    # Ambil kandidat top (lebih banyak biar variasinya luas)
-    top_candidates = (
-        df_filtered.sort_values(by="score_randomized", ascending=False)
-        .head(max(top_n * 3, 30))
+        kmeans = KMeans(n_clusters=2, random_state=0, n_init=50)
+        labels = kmeans.fit_predict(X)
+        unique_labels = np.unique(labels)
+
+        if len(unique_labels) < 2:
+            popular_df = df[cols].sort_values(
+                by=["total_review", "rating", "id"],
+                ascending=[False, False, True],
+            ).reset_index(drop=True)
+            empty_df = pd.DataFrame(columns=cols)
+            return {
+                "kmeans_eval": {
+                    "Silhouette": None,
+                    "Calinski-Harabasz": None,
+                    "Davies-Bouldin": None,
+                },
+                "clusters": {
+                    "popular": popular_df,
+                    "new": empty_df,
+                },
+                "all_kmeans": {
+                    "popular": popular_df,
+                    "new": empty_df,
+                },
+            }
+
+        kmeans_eval = {
+            "Silhouette": float(silhouette_score(X, labels)),
+            "Calinski-Harabasz": float(calinski_harabasz_score(X, labels)),
+            "Davies-Bouldin": float(davies_bouldin_score(X, labels)),
+        }
+
+        # Tentukan label semantik 'popular' vs 'new' berdasarkan rata-rata total_review
+        cluster_stats = []
+        for cid in unique_labels:
+            subset = df.iloc[np.flatnonzero(labels == cid)]
+            mean_reviews = float(subset["total_review"].mean())
+            mean_rating = float(subset["rating"].mean())
+            cluster_stats.append((mean_reviews, mean_rating, int(cid)))
+
+        # Urutkan descending -> cluster dengan mean total_review tertinggi adalah 'popular'
+        cluster_stats.sort(key=lambda item: (-item[0], -item[1], item[2]))
+        popular_cid = cluster_stats[0][2]
+        new_cid = cluster_stats[1][2]
+
+        popular_df = (
+            df.iloc[np.flatnonzero(labels == popular_cid)][cols]
+            .sort_values(
+                by=["total_review", "rating", "id"],
+                ascending=[False, False, True],
+            )
+            .reset_index(drop=True)
+        )
+        new_df = (
+            df.iloc[np.flatnonzero(labels == new_cid)][cols]
+            .sort_values(
+                by=["total_review", "rating", "id"],
+                ascending=[False, False, True],
+            )
+            .reset_index(drop=True)
+        )
+
+        return {
+            "kmeans_eval": kmeans_eval,
+            "clusters": {
+                "popular": popular_df,
+                "new": new_df,
+            },
+            "all_kmeans": {
+                "popular": popular_df,
+                "new": new_df,
+            },
+        }
+
+    def get_clustering(self):
+        """Kembalikan salinan aman dari hasil clustering yang di-cache."""
+        with self._lock:
+            cache = self.cluster_cache
+            popular_copy = cache["clusters"]["popular"].copy()
+            new_copy = cache["clusters"]["new"].copy()
+            return {
+                "kmeans_eval": dict(cache["kmeans_eval"]),
+                "clusters": {
+                    "popular": popular_copy,
+                    "new": new_copy,
+                },
+                "all_kmeans": {
+                    "popular": popular_copy.copy(),
+                    "new": new_copy.copy(),
+                },
+            }
+
+    def get_top_recommendation(self, top_n: int = 10):
+        """
+        Ambil top tenant dinamis dari cluster 'popular' yang di-cache,
+        dengan variasi acak ringan agar hasil tetap segar.
+        """
+        with self._lock:
+            df_popular = self.cluster_cache["clusters"].get("popular", pd.DataFrame())
+            if df_popular.empty:
+                df_popular = self.df[
+                    [c for c in TENANT_OUTPUT_COLS if c in self.df.columns]
+                ].copy()
+
+            if df_popular.empty:
+                return pd.DataFrame(columns=TENANT_OUTPUT_COLS)
+
+            df_filtered = df_popular[
+                (~df_popular["jenis_usaha"].astype(str).str.contains("Service", case=False, na=False))
+                & (~df_popular["rentang_harga"].astype(str).str.lower().eq("mahal"))
+            ].copy()
+
+            if df_filtered.empty:
+                df_filtered = df_popular.copy()
+
+            safe_reviews = (
+                pd.to_numeric(df_filtered["total_review"], errors="coerce")
+                .fillna(0)
+                .clip(lower=0)
+            )
+            safe_ratings = pd.to_numeric(df_filtered["rating"], errors="coerce").fillna(0.0)
+            df_filtered["score"] = safe_ratings * np.log1p(safe_reviews)
+
+            rng = np.random.default_rng()
+            random_noise = rng.uniform(0.9, 1.1, size=len(df_filtered))
+            df_filtered["score_randomized"] = df_filtered["score"] * random_noise
+
+            top_candidates = df_filtered.sort_values(
+                by=["score_randomized", "rating", "total_review", "id"],
+                ascending=[False, False, False, True],
+            ).head(max(top_n * 3, 30))
+
+            sample_size = min(top_n, len(top_candidates))
+            sampled = top_candidates.sample(n=sample_size)
+            sampled = sampled.sort_values(
+                by=["rating", "total_review", "id"],
+                ascending=[False, False, True],
+            )
+            cols = [c for c in TENANT_OUTPUT_COLS if c in sampled.columns]
+            return sampled[cols].reset_index(drop=True)
+
+    def get_recommendations_by_filters(
+        self,
+        lokasi=None,
+        aktivitas=None,
+        rentang_harga=None,
+        top_n: int = 10,
+        seed_id=None,
+    ):
+        """
+        Rekomendasi berbasis Content-Based Filtering yang mematuhi filter lokasi & aktivitas,
+        dengan fallback eksplisit untuk rentang_harga, deterministic tie-breaking, dan match_score.
+        """
+        lokasi = str(lokasi).strip() if lokasi is not None else ""
+        aktivitas = str(aktivitas).strip() if aktivitas is not None else ""
+        rentang_harga = str(rentang_harga).strip() if rentang_harga is not None else ""
+
+        lokasi = lokasi or None
+        aktivitas = aktivitas or None
+        rentang_harga = rentang_harga or None
+
+        if not lokasi and not aktivitas and not rentang_harga and seed_id is None:
+            return None
+
+        canonical_aktivitas = None
+        if aktivitas:
+            canonical_aktivitas = _AKTIVITAS_LOOKUP.get(aktivitas.lower())
+            if not canonical_aktivitas:
+                return f"Aktivitas {aktivitas} tidak dikenali!"
+
+        with self._lock:
+            df = self.df
+            weighted_features = self.weighted_features
+            cosine_sim = self.cosine_sim
+
+            applied_filters = {
+                "lokasi": lokasi,
+                "aktivitas": canonical_aktivitas or aktivitas,
+                "harga": rentang_harga,
+            }
+
+            if df.empty:
+                return {
+                    "recommendations": [],
+                    "total": 0,
+                    "relaxed_filter": False,
+                    "filter_note": "Belum ada data tenant yang tersedia.",
+                    "applied_filters": applied_filters,
+                }
+
+            # 1. Hard filter: lokasi & aktivitas (tidak boleh bocor lintas terminal/kategori)
+            mask = np.ones(len(df), dtype=bool)
+
+            if lokasi:
+                target_terminal = extract_terminal(lokasi)
+                if target_terminal != "Unknown":
+                    mask &= (
+                        df["terminal"].astype(str).str.upper() == target_terminal.upper()
+                    ).to_numpy()
+                else:
+                    mask &= (
+                        df["lokasi"]
+                        .astype(str)
+                        .str.contains(re.escape(lokasi), case=False, na=False)
+                        .to_numpy()
+                    )
+
+            if canonical_aktivitas:
+                allowed_categories = aktivitas_mapping[canonical_aktivitas]
+                mask &= df["jenis_usaha"].isin(allowed_categories).to_numpy()
+
+            base_positions = np.flatnonzero(mask)
+
+            if len(base_positions) == 0:
+                return {
+                    "recommendations": [],
+                    "total": 0,
+                    "relaxed_filter": False,
+                    "filter_note": "Tidak ada tenant yang sesuai dengan kombinasi filter lokasi dan aktivitas yang dipilih.",
+                    "applied_filters": applied_filters,
+                }
+
+            # 2. Filter rentang_harga dengan fallback eksplisit
+            relaxed_filter = False
+            filter_note = None
+
+            if rentang_harga:
+                price_series = (
+                    df.iloc[base_positions]["rentang_harga"].astype(str).str.lower()
+                )
+                price_positions = base_positions[
+                    (price_series == rentang_harga.lower()).to_numpy()
+                ]
+                if len(price_positions) > 0:
+                    candidate_positions = price_positions
+                else:
+                    relaxed_filter = True
+                    filter_note = (
+                        f"Tidak ditemukan tenant dengan rentang harga '{rentang_harga}' "
+                        f"pada kriteria tersebut. Menampilkan tenant lain yang sesuai lokasi dan aktivitas."
+                    )
+                    candidate_positions = base_positions
+            else:
+                candidate_positions = base_positions
+
+            # 3. Kecualikan seed bila relevan (saat seed_id diberikan)
+            seed_pos = None
+            if seed_id is not None:
+                seed_matches = np.flatnonzero(df["id"].to_numpy() == int(seed_id))
+                if len(seed_matches) > 0:
+                    seed_pos = int(seed_matches[0])
+                    if len(candidate_positions) > 1:
+                        candidate_positions = candidate_positions[
+                            candidate_positions != seed_pos
+                        ]
+
+            # 4. Hitung similarity strictly pada kandidat terpilih (menggunakan df.iloc & clamp total_review >= 0)
+            if seed_pos is not None:
+                sim_scores = cosine_sim[seed_pos, candidate_positions]
+            else:
+                reviews = np.clip(
+                    pd.to_numeric(
+                        df.iloc[candidate_positions]["total_review"], errors="coerce"
+                    )
+                    .fillna(0)
+                    .to_numpy(dtype=float),
+                    0.0,
+                    None,
+                )
+                weights = reviews + 1.0
+                cand_vectors = weighted_features[candidate_positions]
+                query_vector = np.average(cand_vectors, axis=0, weights=weights).reshape(
+                    1, -1
+                )
+                sim_scores = cosine_similarity(cand_vectors, query_vector).ravel()
+
+            # 5. Deterministic tie-breaking: (-similarity, -rating, -total_review, id)
+            ranked_items = []
+            for pos, sim in zip(candidate_positions, sim_scores):
+                row = df.iloc[int(pos)]
+                sim_val = float(sim) if not np.isnan(sim) else 0.0
+                rating_val = float(row["rating"]) if not pd.isna(row["rating"]) else 0.0
+                review_val = max(0, int(row["total_review"]))
+                tenant_id = int(row["id"])
+                ranked_items.append(
+                    (
+                        -round(sim_val, 6),
+                        -rating_val,
+                        -review_val,
+                        tenant_id,
+                        int(pos),
+                        sim_val,
+                    )
+                )
+
+            ranked_items.sort(key=lambda item: (item[0], item[1], item[2], item[3]))
+            top_items = ranked_items[: max(1, int(top_n))]
+
+            selected_positions = [item[4] for item in top_items]
+            selected_sims = [item[5] for item in top_items]
+
+            cols = [c for c in TENANT_OUTPUT_COLS if c in df.columns]
+            result_df = df.iloc[selected_positions][cols].copy().reset_index(drop=True)
+            result_df["match_score"] = [
+                round(float(np.clip(s, 0.0, 1.0)) * 100.0, 1) for s in selected_sims
+            ]
+
+            return {
+                "recommendations": result_df.to_dict(orient="records"),
+                "total": len(result_df),
+                "relaxed_filter": relaxed_filter,
+                "filter_note": filter_note,
+                "applied_filters": applied_filters,
+            }
+
+
+# Singleton engine yang thread-safe
+engine = RecommenderEngine()
+
+
+def reload_engine(force_preprocess: bool = False):
+    """Muat ulang state ML engine setelah mutasi data."""
+    engine.reload(force_preprocess=force_preprocess)
+
+
+def get_recommendations_by_filters(
+    lokasi=None, aktivitas=None, rentang_harga=None, top_n: int = 10, seed_id=None
+):
+    return engine.get_recommendations_by_filters(
+        lokasi=lokasi,
+        aktivitas=aktivitas,
+        rentang_harga=rentang_harga,
+        top_n=top_n,
+        seed_id=seed_id,
     )
 
-    # Pilih acak sebagian dari kandidat
-    sampled = top_candidates.sample(n=min(top_n, len(top_candidates)), random_state=None)
 
-    # Urutkan ulang biar tampilannya rapi (berdasarkan rating dan review)
-    sampled = sampled.sort_values(by=["rating", "total_review"], ascending=False)
+def run_clustering():
+    return engine.get_clustering()
 
-    return sampled.reset_index(drop=True)
 
-# def evaluate_recommendation(lokasi="T1", aktivitas="Makanan", rentang_harga="murah", top_n=10):
-#     """Evaluasi rekomendasi sederhana pakai Precision@K & Recall@K"""
-#     hasil = get_recommendations_by_filters(lokasi, aktivitas, rentang_harga, top_n=top_n)
-    
-#     if isinstance(hasil, str) or hasil is None:
-#         print("⚠️", hasil)
-#         return
-
-#     # Anggap relevan kalau rating >= 4.0
-#     relevan = hasil[hasil["rating"] >= 3.7]
-
-#     precision = len(relevan) / top_n
-#     total_relevan = df[(df["rating"] >= 3.7)].shape[0]
-#     recall = len(relevan) / total_relevan if total_relevan > 0 else 0
-
-#     print("=== Evaluasi Rekomendasi ===")
-#     print(f"Precision@{top_n}: {precision:.2f}")
-#     print(f"Recall@{top_n}: {recall:.2f}")
-#     print("\nTop-N Rekomendasi:")
-#     print(hasil)
-
-# if __name__ == "__main__":
-#     print("=== Testing Terminal algoritmaController.py ===\n")
-#     print("=== Testing Evaluasi Rekomendasi ===\n")
-
-#     # Coba evaluasi dengan filter tertentu
-#     evaluate_recommendation(lokasi="T1", aktivitas="Makanan", rentang_harga="murah", top_n=10)
-
-#     # Coba clustering
-#     print("\n=== Testing Clustering ===")
-#     clusters = run_clustering()
-#     for cluster_id, tenants in clusters["all_kmeans"].items():
-#         print(f"\nCluster KMeans {cluster_id} (Top 3):")
-#         print(tenants.head(3)[["nama_brand", "rating", "total_review"]])
-
-    # print("=== Testing algoritmaController.py ===\n")
-
-    # print("\n=== Cek Rekomendasi Manual ===")
-    # lokasi_input = input("Masukkan Lokasi (T1/T2) [Opsional]: ").strip() or None
-    # aktivitas_input = input("Masukkan Aktivitas (Belanja/Makanan/Service) [Opsional]: ").strip() or None
-    # harga_input = input("Masukkan Rentang Harga (murah/sedang/mahal) [Opsional]: ").strip() or None
-
-    # hasil = get_recommendations_by_filters(lokasi_input, aktivitas_input, harga_input, top_n=10)
-
-    # print("\n=== Hasil Rekomendasi ===")
-    # print(hasil if isinstance(hasil, str) else hasil.head(10))
-
-    # Test clustering
-    # print("--- Hasil Evaluasi Clustering ---")
-    # hasil_cluster = run_clustering()
-    # print("KMeans Eval:", hasil_cluster["kmeans_eval"])
-
-    # for cluster_id, tenants in hasil_cluster["all_kmeans"].items():
-    #     print(f"\nTop 5 KMeans Cluster {cluster_id}:")
-    #     print(tenants.head(5))
-
-    # # Test rekomendasi sederhana
-    # print("\n--- Hasil Rekomendasi ---")
-    # rekom = get_recommendations_by_filters(lokasi="T1", aktivitas="Makanan", rentang_harga="sedang", top_n=5)
-    # print(rekom)
+def get_top_recommendation(top_n: int = 10):
+    return engine.get_top_recommendation(top_n=top_n)

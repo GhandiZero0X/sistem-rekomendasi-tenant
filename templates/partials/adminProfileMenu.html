@@ -1,0 +1,43 @@
+<!-- partials/adminProfileMenu.html -->
+<div class="d-flex align-items-center gap-3">
+  <span class="jtr-badge-navy text-capitalize d-none sm-inline d-sm-inline-block">
+    {{ session.get('role', 'admin') }}
+  </span>
+
+  <div class="dropdown">
+    <button
+      type="button"
+      class="btn btn-light border rounded-pill d-inline-flex align-items-center gap-2 py-1 px-2"
+      id="adminProfileDropdown"
+      data-bs-toggle="dropdown"
+      aria-expanded="false"
+      aria-label="Menu akun admin"
+    >
+      <img
+        src="{{ url_for('static', filename='static_admin/images/profile/user-1.jpg') }}"
+        alt="Avatar admin"
+        width="30"
+        height="30"
+        class="rounded-circle object-fit-cover"
+      />
+      <i class="bi bi-chevron-down small text-secondary" aria-hidden="true"></i>
+    </button>
+
+    <div class="dropdown-menu dropdown-menu-end shadow-sm border p-2" aria-labelledby="adminProfileDropdown">
+      <div class="px-2 py-1 border-bottom mb-2">
+        <div class="small fw-semibold text-dark text-capitalize">{{ session.get('role', 'admin') }}</div>
+        <div class="text-secondary" style="font-size: 0.75rem;">Sesi Aktif</div>
+      </div>
+      <form action="{{ url_for('routes.logout') }}" method="POST" class="d-grid">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <button
+          type="submit"
+          class="btn btn-outline-danger btn-sm d-inline-flex align-items-center justify-content-center gap-2"
+        >
+          <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
+          Keluar
+        </button>
+      </form>
+    </div>
+  </div>
+</div>

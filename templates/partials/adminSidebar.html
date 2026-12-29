@@ -1,71 +1,113 @@
 <!-- partials/adminSidebar.html -->
+{% set ep = request.endpoint or '' %}
 
-<aside class="left-sidebar">
-  <div>
-    <div
-      class="brand-logo d-flex align-items-center justify-content-between px-3 py-2"
+<!-- Desktop Sidebar -->
+<aside class="jtr-sidebar" aria-label="Menu navigasi admin">
+  <div class="jtr-sidebar-brand">
+    <a href="{{ url_for('routes.dashboard') }}" class="jtr-brand-link">
+      <img
+        src="{{ url_for('static', filename='static_admin/images/logos/logo.png') }}"
+        alt="Logo InJourney Airports"
+        class="jtr-brand-logo"
+      />
+      <span>
+        <span class="jtr-brand-title">Admin JTR</span>
+        <span class="jtr-brand-sub">InJourney Airports</span>
+      </span>
+    </a>
+  </div>
+
+  <nav class="jtr-sidebar-nav" aria-label="Navigasi panel admin">
+    <div class="jtr-nav-group-label">Utama</div>
+    <a
+      class="jtr-nav-link {% if ep == 'routes.dashboard' %}active{% endif %}"
+      href="{{ url_for('routes.dashboard') }}"
+      {% if ep == 'routes.dashboard' %}aria-current="page"{% endif %}
     >
+      <i class="bi bi-speedometer2" aria-hidden="true"></i>
+      <span>Dashboard</span>
+    </a>
+
+    <div class="jtr-nav-group-label">Manajemen Data</div>
+    <a
+      class="jtr-nav-link {% if ep in ['routes.tenant_dashboard', 'routes.addTenant', 'routes.editTenant'] %}active{% endif %}"
+      href="{{ url_for('routes.tenant_dashboard') }}"
+      {% if ep in ['routes.tenant_dashboard', 'routes.addTenant', 'routes.editTenant'] %}aria-current="page"{% endif %}
+    >
+      <i class="bi bi-shop" aria-hidden="true"></i>
+      <span>Data Tenant</span>
+    </a>
+
+    {% if session.get("role") == "superadmin" %}
+    <a
+      class="jtr-nav-link {% if ep in ['routes.user_dashboard', 'routes.addUser', 'routes.editUser'] %}active{% endif %}"
+      href="{{ url_for('routes.user_dashboard') }}"
+      {% if ep in ['routes.user_dashboard', 'routes.addUser', 'routes.editUser'] %}aria-current="page"{% endif %}
+    >
+      <i class="bi bi-people" aria-hidden="true"></i>
+      <span>Data Pengguna</span>
+    </a>
+    {% endif %}
+
+    <div class="jtr-nav-group-label">Pintasan</div>
+    <a class="jtr-nav-link" href="{{ url_for('routes.home') }}">
+      <i class="bi bi-globe2" aria-hidden="true"></i>
+      <span>Lihat Halaman Publik</span>
+    </a>
+  </nav>
+</aside>
+
+<!-- Mobile Offcanvas Sidebar -->
+<div class="offcanvas offcanvas-start" tabindex="-1" id="mobileAdminSidebar" aria-labelledby="mobileAdminSidebarLabel">
+  <div class="offcanvas-header border-bottom">
+    <a href="{{ url_for('routes.dashboard') }}" class="jtr-brand-link" id="mobileAdminSidebarLabel">
+      <img
+        src="{{ url_for('static', filename='static_admin/images/logos/logo.png') }}"
+        alt="Logo InJourney Airports"
+        class="jtr-brand-logo"
+      />
+      <span>
+        <span class="jtr-brand-title">Admin JTR</span>
+        <span class="jtr-brand-sub">InJourney Airports</span>
+      </span>
+    </a>
+    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Tutup menu"></button>
+  </div>
+  <div class="offcanvas-body p-2">
+    <nav aria-label="Navigasi panel admin seluler">
+      <div class="jtr-nav-group-label">Utama</div>
       <a
+        class="jtr-nav-link {% if ep == 'routes.dashboard' %}active{% endif %}"
         href="{{ url_for('routes.dashboard') }}"
-        class="text-nowrap logo-img d-flex align-items-center text-decoration-none"
       >
-        <img
-          src="{{ url_for('static', filename='static_admin/images/logos/logo.png') }}"
-          alt="Logo"
-          class="img-fluid logo-icon me-2"
-        />
-        <span class="brand-text fw-semibold text-dark">Admin Injourney</span>
+        <i class="bi bi-speedometer2" aria-hidden="true"></i>
+        <span>Dashboard</span>
       </a>
-      <div
-        class="close-btn d-xl-none d-block sidebartoggler cursor-pointer"
-        id="sidebarCollapse"
+
+      <div class="jtr-nav-group-label">Manajemen Data</div>
+      <a
+        class="jtr-nav-link {% if ep in ['routes.tenant_dashboard', 'routes.addTenant', 'routes.editTenant'] %}active{% endif %}"
+        href="{{ url_for('routes.tenant_dashboard') }}"
       >
-        <i class="ti ti-x fs-5"></i>
-      </div>
-    </div>
-    <nav class="sidebar-nav scroll-sidebar" data-simplebar="">
-      <ul id="sidebarnav">
-        <li class="nav-small-cap">
-          <i class="ti ti-dots nav-small-cap-icon fs-6"></i>
-          <span class="hide-menu">Home</span>
-        </li>
+        <i class="bi bi-shop" aria-hidden="true"></i>
+        <span>Data Tenant</span>
+      </a>
 
-        <li class="sidebar-item">
-          <a
-            class="sidebar-link d-flex align-items-center"
-            href="{{ url_for('routes.dashboard') }}"
-          >
-            <i class="bi bi-clipboard-data ms-2 me-2"></i>
-            <span class="hide-menu">Dashboard</span>
-          </a>
-        </li>
+      {% if session.get("role") == "superadmin" %}
+      <a
+        class="jtr-nav-link {% if ep in ['routes.user_dashboard', 'routes.addUser', 'routes.editUser'] %}active{% endif %}"
+        href="{{ url_for('routes.user_dashboard') }}"
+      >
+        <i class="bi bi-people" aria-hidden="true"></i>
+        <span>Data Pengguna</span>
+      </a>
+      {% endif %}
 
-        <li class="nav-small-cap">
-          <i class="ti ti-dots nav-small-cap-icon fs-6"></i>
-          <span class="hide-menu">Database</span>
-        </li>
-        {% if session.get("role") == "superadmin" %}
-        <li class="sidebar-item">
-          <a
-            class="sidebar-link d-flex align-items-center"
-            href="{{ url_for('routes.user_dashboard') }}"
-          >
-            <i class="bi bi-person-bounding-box ms-2 me-2"></i>
-            <span class="hide-menu">User</span>
-          </a>
-        </li>
-        {% endif %}
-
-        <li class="sidebar-item">
-          <a
-            class="sidebar-link d-flex align-items-center"
-            href="{{ url_for('routes.tenant_dashboard') }}"
-          >
-            <i class="bi bi-file-earmark-person-fill ms-2 me-2"></i>
-            <span class="hide-menu">Tenant</span>
-          </a>
-        </li>
-      </ul>
+      <div class="jtr-nav-group-label">Pintasan</div>
+      <a class="jtr-nav-link" href="{{ url_for('routes.home') }}">
+        <i class="bi bi-globe2" aria-hidden="true"></i>
+        <span>Lihat Halaman Publik</span>
+      </a>
     </nav>
   </div>
-</aside>
+</div>
