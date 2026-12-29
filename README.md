@@ -12,7 +12,7 @@
 [![Scikit-Learn](https://img.shields.io/badge/Scikit--Learn-1.5-0F766E?logo=scikitlearn&logoColor=white)](https://scikit-learn.org/)
 [![Security Hardened](https://img.shields.io/badge/Security-CSRF%20%C2%B7%20CSP%20%C2%B7%20Rate--Limit-047857)](#security--privacy-notes)
 [![Bilingual](https://img.shields.io/badge/Language-ID%20%7C%20EN-0EA5A4)](#api--route-reference)
-[![License](https://img.shields.io/badge/License-MIT-475569)](#license)
+[![License](https://img.shields.io/badge/License-MIT-475569)](LICENSE)
 
 <p>
   <a href="#visual-walkthrough">Visual Walkthrough</a> ·
@@ -335,6 +335,7 @@ sistem-rekomendasi-tenant/
 ├── .dockerignore                  # Pengecualian konteks build container
 ├── .env.example                   # Template konfigurasi environment variable
 ├── .gitignore                     # Aturan pengecualian secrets, cache, artefak ML & log
+├── LICENSE                        # Lisensi MIT
 ├── Procfile                       # Perintah start produksi Gunicorn
 ├── app.py                         # App factory create_app(), Talisman CSP & error handlers
 ├── extensions.py                  # Inisialisasi Flask-Limiter & CSRFProtect
@@ -407,4 +408,4 @@ pytest -v
 
 ## License
 
-Proyek ini didistribusikan untuk keperluan pengembangan, evaluasi akademik, dan operasional sistem direktori tenant di bawah lisensi **MIT**.
+Proyek ini didistribusikan untuk keperluan pengembangan, evaluasi akademik, dan operasional sistem direktori tenant di bawah lisensi **[MIT License](LICENSE)**.
